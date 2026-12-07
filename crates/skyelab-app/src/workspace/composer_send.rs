@@ -254,10 +254,9 @@ impl ThreadView {
             return;
         }
         self.composer.menu = None;
-        // A send that starts the next turn takes the paused queue's place, which drains after it (T3's Resume).
-        if !self.turn_running() {
-            self.composer.queue.paused = false;
-        }
+        // A new send continues a paused queue, as Resume does: one that starts the next turn takes its place and it
+        // drains after, and one sent while the stopped turn winds down lets it drain once that turn ends.
+        self.composer.queue.paused = false;
         if !external {
             self.own_list().scroll_to_end(); // your own send brings the end back into view, and follows it again
         }

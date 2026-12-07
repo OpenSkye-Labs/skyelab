@@ -255,6 +255,110 @@ done
         assert_eq!(sent(&f), ["hold one", "two", "three"]);
     }
 
+    #[gpui::test]
+    fn a_draft_holds_resume_and_a_new_send_releases_the_pause(cx: &mut TestAppContext) {
+        use super::super::composer_context::{ChipKind, ContextChip};
+        use super::super::composer_state::SendAlternate;
+        let f = fixture(true);
+        let (thread, cx) = running(&f, cx);
+        type_text(&thread, "two", &format!("{MOD}-enter"), cx);
+        // A send while the stopped turn still winds down continues the queue, as Resume would.
+        thread.update_in(cx, |t, window, cx| {
+            t.interrupt(&super::super::thread::Interrupt, window, cx);
+            assert!(t.turn_running() && t.composer.queue.paused);
+            t.prompt
+                .update(cx, |p, cx| p.set_value("three", window, cx));
+            t.send_alternate(&SendAlternate, window, cx);
+            assert!(!t.composer.queue.paused, "the new send released the pause");
+        });
+        assert_eq!(queued(&thread, cx), ["two", "three"]);
+        wait_until(cx, "the queue to drain once the stopped turn ends", |_| {
+            sent(&f).len() >= 3
+        });
+        assert_eq!(sent(&f), ["hold one", "two", "three"]);
+
+        // Paused again with a message waiting and a draft in the composer: Resume refuses, and stays.
+        type_text(&thread, "hold four", "enter", cx);
+        wait_until(cx, "the fourth turn", |cx| {
+            thread.read_with(cx, |t, _| t.turn_running())
+        });
+        type_text(&thread, "five", &format!("{MOD}-enter"), cx);
+        thread.update_in(cx, |t, window, cx| {
+            t.interrupt(&super::super::thread::Interrupt, window, cx)
+        });
+        wait_until(cx, "the turn to end", |cx| {
+            thread.read_with(cx, |t, _| !t.turn_running())
+        });
+        thread.update_in(cx, |t, window, cx| {
+            t.prompt
+                .update(cx, |p, cx| p.set_value("draft", window, cx));
+            t.resume_queue(window, cx);
+            assert!(
+                t.composer.queue.paused,
+                "Resume stays while the draft blocks it"
+            );
+            // A chip whose marker was deleted stays only for Undo: it isn't a draft.
+            t.prompt.update(cx, |p, cx| p.set_value("", window, cx));
+            t.composer.contexts.push(ContextChip {
+                id: 1,
+                kind: ChipKind::Terminal,
+                label: "Terminal".into(),
+                text: "ls".into(),
+                open: false,
+                bound: None,
+                thread: None,
+            });
+            t.resume_queue(window, cx);
+            assert!(!t.composer.queue.paused);
+        });
+        wait_until(cx, "five sent", |_| sent(&f).len() >= 5);
+        assert_eq!(sent(&f).last().map(String::as_str), Some("five"));
+    }
+
+    #[gpui::test]
+    fn a_files_only_draft_takes_the_alternate_key_when_mod_enter_sends(cx: &mut TestAppContext) {
+        let f = fixture(true);
+        let (thread, cx) = running(&f, cx);
+        cx.update(|_, cx| {
+            super::super::thread_extras::prefs::edit(
+                |t| t.send_shortcut = skyelab_core::SendShortcut::ModEnter,
+                cx,
+            )
+            .detach()
+        });
+        cx.run_until_parked();
+        thread.update_in(cx, |t, window, cx| {
+            t.composer.queue.push("two".into(), Vec::new());
+            let file = skyelab_agent::Attachment::new("notes.txt", b"hi".to_vec()).expect("text");
+            t.composer.attachments.push(file);
+            t.focus_prompt(window, cx);
+        });
+        // ⌘⇧↩ is the opposite follow-up for the draft (Steer's: queue it), not Send now on the oldest. The handler
+        // reads Shift from the window, which a simulated keystroke doesn't set.
+        cx.update(|window, cx| {
+            let modifiers = gpui::Modifiers {
+                shift: true,
+                platform: cfg!(target_os = "macos"),
+                control: !cfg!(target_os = "macos"),
+                ..Default::default()
+            };
+            let capslock = Default::default();
+            let event = gpui::ModifiersChangedEvent {
+                modifiers,
+                capslock,
+            };
+            window.dispatch_event(gpui::PlatformInput::ModifiersChanged(event), cx);
+        });
+        cx.simulate_keystrokes(&format!("{MOD}-shift-enter"));
+        cx.run_until_parked();
+        assert_eq!(
+            queued(&thread, cx),
+            ["two", ""],
+            "the files-only draft queued behind it"
+        );
+        assert_eq!(sent(&f), ["hold one"]);
+    }
+
     /// The fake's launch argument lines, in order.
     fn launches(f: &Fixture) -> Vec<String> {
         std::fs::read_to_string(f.project_dir.join("args.txt"))

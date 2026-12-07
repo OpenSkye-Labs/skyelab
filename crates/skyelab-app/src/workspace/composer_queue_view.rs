@@ -11,6 +11,12 @@ use crate::workspace::thread_extras::prefs;
 use gpui::{AnyElement, Context, Focusable as _, SharedString, Window, div, prelude::*};
 
 impl ThreadView {
+    /// Whether the composer holds something a send would take: text (a live chip's marker is text) or files. A chip
+    /// whose marker was deleted stays only for Undo, so it isn't a draft.
+    fn has_draft(&self, cx: &gpui::App) -> bool {
+        !self.prompt.read(cx).value().trim().is_empty() || !self.composer.attachments.is_empty()
+    }
+
     /// Sends queued message `id` now: into the running turn as a steer, or as the next turn when none runs (resuming a
     /// stopped agent). A command can't go into a turn, so it moves to the front instead.
     pub(in crate::workspace) fn send_queued_now(
@@ -27,10 +33,7 @@ impl ThreadView {
         };
         if !self.turn_running() {
             // Sent as the composer sends it (its account check, a resume), so the draft has to be out of the way.
-            let draft = !self.prompt.read(cx).value().trim().is_empty()
-                || !self.composer.attachments.is_empty()
-                || !self.composer.contexts.is_empty();
-            if draft {
+            if self.has_draft(cx) {
                 self.composer.notice = Some("Send or clear your draft first.".into());
                 return cx.notify();
             }
@@ -84,6 +87,11 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A draft in the way refuses the send (`send_queued_now`): the queue stays paused, Resume with it.
+        if !self.turn_running() && self.has_draft(cx) && !self.composer.queue.is_empty() {
+            self.composer.notice = Some("Send or clear your draft first.".into());
+            return cx.notify();
+        }
         self.composer.queue.paused = false;
         if !self.turn_running()
             && let Some(id) = self.composer.queue.first()
@@ -103,10 +111,7 @@ impl ThreadView {
         if !self.composer.queue.iter().any(|q| q.id == id) {
             return;
         }
-        let draft = !self.prompt.read(cx).value().trim().is_empty()
-            || !self.composer.attachments.is_empty()
-            || !self.composer.contexts.is_empty();
-        if draft {
+        if self.has_draft(cx) {
             self.stash_prompt(&super::composer_stash::StashPrompt, window, cx);
         }
         if let Some(q) = self.composer.queue.take(id) {
@@ -133,10 +138,9 @@ impl ThreadView {
     ) {
         self.card_follows = false;
         let text = self.prompt.read(cx).value();
-        let empty = text.trim().is_empty()
-            && self.composer.attachments.is_empty()
-            && self.composer.contexts.is_empty();
-        if empty && let Some(id) = self.composer.queue.first() {
+        if !self.has_draft(cx)
+            && let Some(id) = self.composer.queue.first()
+        {
             return self.send_queued_now(id, window, cx);
         }
         let plain_enter_sends = prefs::get(cx).send_shortcut.enter_sends(&text);
@@ -159,7 +163,7 @@ impl ThreadView {
         let typing = self.prompt.read(cx).focus_handle(cx).is_focused(window);
         if typing
             && self.turn_running()
-            && !text.trim().is_empty()
+            && self.has_draft(cx)
             && !prefs::get(cx).send_shortcut.enter_sends(&text)
             && window.modifiers().shift
         {
