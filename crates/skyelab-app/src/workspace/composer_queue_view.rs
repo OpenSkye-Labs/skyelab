@@ -39,6 +39,14 @@ impl ThreadView {
                 self.composer.attachments = q.attachments;
                 self.submit(Submit::Send, window, cx);
             }
+            // A command run here (`/model`, `/clear`) starts no turn: what waits behind it goes on, or after `/clear`
+            // waits for Resume in the new session.
+            if !self.turn_running() && !self.starting {
+                match text.trim() {
+                    "/clear" => self.composer.queue.paused = true,
+                    _ => self.after_turn(cx),
+                }
+            }
             return cx.notify();
         }
         if super::composer_queue::mode(true, true, &text) == SendMode::Queue {
@@ -54,8 +62,10 @@ impl ThreadView {
                 Some("Cursor can't steer a running turn; it will send when this turn ends.".into());
             return cx.notify();
         }
-        if let Some(q) = self.composer.queue.take(id) {
-            self.follow_up(q.text, q.attachments, true, &account, cx);
+        if let Some(q) = self.composer.queue.take(id)
+            && !self.follow_up(q.text.clone(), q.attachments.clone(), true, &account, cx)
+        {
+            self.composer.queue.put_back(q); // not taken: it stays first in line
         }
         cx.notify();
     }
@@ -115,7 +125,9 @@ impl ThreadView {
     ) {
         self.card_follows = false;
         let text = self.prompt.read(cx).value();
-        let empty = text.trim().is_empty() && self.composer.attachments.is_empty();
+        let empty = text.trim().is_empty()
+            && self.composer.attachments.is_empty()
+            && self.composer.contexts.is_empty();
         if empty && let Some(id) = self.composer.queue.first() {
             return self.send_queued_now(id, window, cx);
         }
@@ -183,7 +195,7 @@ impl ThreadView {
             meta()
                 .debug_selector(|| "queue-paused".into())
                 .child(Icon::new(SkyeIcon::Square).size_3())
-                .child("Queue paused because you stopped the agent")
+                .child("Queue paused")
                 .child(
                     Button::new("queue-resume")
                         .ghost()

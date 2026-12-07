@@ -218,6 +218,11 @@ impl ThreadView {
         }
         // A running agent keeps the account it started with: a send re-checks the folder, and a binding that moved
         // ends the agent, as a resume would be refused. The text stays in the composer.
+        // `/clear` is still ending the old agent: a send now would go to it, not to a new session.
+        if self.session.is_some() && super::composer_clear::new_session_pending(&self.items) {
+            self.composer.notice = Some("Starting a new session; send again in a moment.".into());
+            return cx.notify();
+        }
         if self.session.is_some()
             && let Err(why) = self.send_account()
         {
@@ -356,7 +361,12 @@ impl ThreadView {
             "/plan" => self.set_mode(skyelab_agent::Mode::Plan, cx),
             "/default" => self.set_mode(skyelab_agent::Mode::Default, cx),
             // While a turn runs it waits in the queue, as T3's commands do (`after_turn` runs it).
-            "/clear" if !self.turn_running() => self.clear_session(cx),
+            "/clear" if self.remote.is_some() || !self.turn_running() => self.clear_session(cx),
+            // Cursor's queue resumes the old session when its turn ends, so it can't hold a `/clear`.
+            "/clear" if self.provider() == Some(skyelab_core::Provider::Cursor) => {
+                self.composer.notice =
+                    Some("Cursor runs one turn at a time; send /clear once this turn ends.".into());
+            }
             _ => return false,
         }
         true
