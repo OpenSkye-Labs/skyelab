@@ -22,7 +22,7 @@ impl ThreadView {
             self.load_account_model(cx);
         }
         self.resume_refused = None; // the next send checks the new bindings again
-        self.drop_unbound_chips();
+        self.drop_unbound_chips(cx);
         if self.needs_binding && self.folder_account.is_some() {
             self.needs_binding = false;
         }
@@ -108,6 +108,18 @@ impl ThreadView {
     /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, and
     /// focuses the prompt.
     pub fn insert_mention(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.insert_at_caret(text, window, cx);
+        self.focus_prompt(window, cx);
+        cx.notify();
+    }
+
+    /// Puts `text` at the prompt's caret, after a space when the caret follows a word.
+    pub(in crate::workspace) fn insert_at_caret(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (value, caret) = {
             let p = self.prompt.read(cx);
             (p.value(), p.cursor())
@@ -125,8 +137,6 @@ impl ThreadView {
             p.set_selected_range(caret..caret, cx);
             p.replace(text, window, cx);
         });
-        self.focus_prompt(window, cx);
-        cx.notify();
     }
 
     pub fn title(&self) -> SharedString {

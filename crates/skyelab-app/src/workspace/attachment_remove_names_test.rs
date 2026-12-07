@@ -1,4 +1,5 @@
-//! #248.2: each chip's Remove is named after what it removes, so two chips don't read "Remove, Remove".
+//! #248.2: each chip's Remove is named after what it removes, so two chips don't read "Remove, Remove". An inline chip
+//! (#325) has no Remove: it is named after its kind and label, and deleted like text.
 
 use gpui::TestAppContext;
 
@@ -11,20 +12,12 @@ fn remove_buttons_name_their_file(cx: &mut TestAppContext) {
     ];
     let (one, cx) = super::composer_image_chip_test::composer_with(files, cx);
     one.view.update(cx, |v, cx| {
-        v.composer.contexts.push(super::thread::composer::composer_context::ContextChip {
-            id: 7,
-            kind: super::thread::composer::composer_context::ChipKind::Terminal,
-            label: "Terminal 2".into(),
-            text: "ls".into(),
-            open: false,
-            bound: None,
-            thread: None,
-        });
-        cx.notify();
+        v.add_terminal_context("Terminal 2".into(), "ls", cx);
     });
     cx.run_until_parked();
     let names = super::composer_image_chip_test::names(cx);
-    for want in ["Remove pasted-1.png", "Remove notes.txt", "Remove Terminal 2"] {
+    // notes.txt came in with no chip in the prompt (as a refused send gives it back): it keeps the row and its ×.
+    for want in ["Remove pasted-1.png", "Remove notes.txt", "Terminal chip: Terminal 2 · 1 line"] {
         assert!(names.iter().any(|n| n == want), "MISSING {want:?}: {names:?}");
     }
     assert!(!names.iter().any(|n| n == "Remove"), "BARE_REMOVE: {names:?}");

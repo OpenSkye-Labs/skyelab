@@ -146,5 +146,6 @@ fn unsent_comments_and_chips_ask_before_quitting(cx: &mut TestAppContext) {
         v.composer.review.clear(Scope::Working);
         assert!(v.push_context(ChipKind::Review, "1 comment".into(), "why?".into(), None, cx));
     });
+    cx.run_until_parked(); // its marker goes into the prompt
     assert_eq!(cx.update(|_, cx| blockers(cx)), vec![(title, Blocker::Unsent)]);
 }

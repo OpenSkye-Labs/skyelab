@@ -218,7 +218,7 @@ impl ThreadView {
         let text = self.prompt.read(cx).value().trim().to_string();
         let has_files = match external {
             true => !self.composer.external_attachments.is_empty(),
-            false => !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty()),
+            false => !self.composer.attachments.is_empty(), // a live chip is in the text
         };
         if (text.is_empty() && !has_files) || self.read_only || self.starting {
             return;

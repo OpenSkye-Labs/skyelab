@@ -110,8 +110,9 @@ pub(crate) fn can_keep(items: &[(SharedString, Blocker)]) -> bool {
     items.iter().any(|(_, b)| b.is_work()) && !items.iter().any(|(_, b)| *b == Blocker::Unsaved)
 }
 
-/// What quitting would stop or drop in thread `v`; `drafting`: a diff comment is being written for it.
-fn thread_blocker(v: &super::thread::ThreadView, drafting: bool) -> Option<Blocker> {
+/// What quitting would stop or drop in thread `v`; `drafting`: a diff comment is being written for it. `prompt`: its
+/// composer's text, whose context chips a draft doesn't keep.
+fn thread_blocker(v: &super::thread::ThreadView, drafting: bool, prompt: &str) -> Option<Blocker> {
     let state = super::thread_rows::RowState {
         status: v.live_status(),
         ask: super::thread_rows::waiting_ask(v),
@@ -121,7 +122,7 @@ fn thread_blocker(v: &super::thread::ThreadView, drafting: bool) -> Option<Block
         Some(Blocker::Waiting(ask))
     } else if state.running() {
         Some(Blocker::Working)
-    } else if drafting || !v.composer.review.items.is_empty() || !v.composer.contexts.is_empty() {
+    } else if drafting || !v.composer.review.items.is_empty() || !v.chips_in(&prompt).is_empty() {
         Some(Blocker::Unsent)
     } else {
         None
@@ -158,7 +159,8 @@ pub(crate) fn blockers(cx: &App) -> Vec<(SharedString, Blocker)> {
     let mut out = Vec::new();
     for view in reg.threads.iter().cloned().chain(sides) {
         let v = view.read(cx);
-        if let Some(b) = thread_blocker(v, drafting.contains(&view.entity_id())) {
+        let prompt = v.prompt.read(cx).value();
+        if let Some(b) = thread_blocker(v, drafting.contains(&view.entity_id()), &prompt) {
             out.push((v.title(), b));
         }
     }

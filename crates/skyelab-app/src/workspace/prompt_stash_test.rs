@@ -75,10 +75,16 @@ fn stash_restore_delete_and_cap(cx: &mut TestAppContext) {
     let owner = row.owner.clone();
     thread.update_in(cx, |t, window, cx| t.restore_stash(owner, window, cx));
     wait_until(cx, "restored", |cx| composer(&thread, cx).1 == 1);
-    assert_eq!(
-        composer(&thread, cx),
-        ("now\n\nfix the build".into(), 1, 1),
-        "RESTORE_REPLACED"
+    let (text, files, chips) = composer(&thread, cx);
+    assert!(
+        text.starts_with("now\n\nfix the build [Terminal 1](skyelab-context:")
+            && (files, chips) == (1, 1),
+        "RESTORE_REPLACED: {text:?} {files} {chips}"
+    );
+    let sent = thread.read_with(cx, |t, cx| t.sent_now(cx));
+    assert!(
+        sent.contains("fix the build Terminal 1") && sent.contains("$ make"),
+        "the chip comes back live: {sent}"
     );
     let chip = thread.read_with(cx, |t, _| t.composer.contexts[0].clone());
     assert_eq!(

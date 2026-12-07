@@ -222,6 +222,12 @@ impl ThreadView {
             .and_then(|acct| super::composer_state::unfit(&acct, std::slice::from_ref(&a)));
         match unfit {
             Some(why) => self.attach_failed(why, cx),
+            None if super::composer_inline::inline_file(&a) => {
+                let name = self.unique_file_name(a.name.clone());
+                let marker = super::composer_inline::file_marker(&name);
+                self.composer.attachments.push(Attachment { name, ..a });
+                self.insert_chip(marker, cx);
+            }
             None => self.composer.attachments.push(a),
         }
     }
@@ -309,8 +315,17 @@ impl ThreadView {
         let Some((name, text)) = self.composer.pasted.take() else {
             return;
         };
+        let marker = super::composer_inline::file_marker(&name);
         self.composer.attachments.retain(|a| a.name != name);
-        self.prompt.update(cx, |p, cx| p.replace(text, window, cx));
+        self.prompt.update(cx, |p, cx| {
+            // The text takes the chip's place (and the space put after it), or the caret's when it went.
+            let value = p.value();
+            if let Some(at) = value.find(&marker) {
+                let end = at + marker.len();
+                p.set_selected_range(at..end + usize::from(value[end..].starts_with(' ')), cx);
+            }
+            p.replace(text, window, cx);
+        });
         self.focus_prompt(window, cx);
         cx.notify();
     }
