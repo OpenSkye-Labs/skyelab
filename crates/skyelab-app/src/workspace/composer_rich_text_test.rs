@@ -68,3 +68,14 @@ fn the_setting_turns_the_markdown_keys_off(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(sent(&thread, cx), 1, "a fence's Enter sends");
 }
+
+#[gpui::test]
+fn the_switch_reaches_an_open_prompt_at_once(cx: &mut TestAppContext) {
+    let (thread, cx) = open(None, cx);
+    let input = thread.read_with(cx, |t, _| t.prompt.clone());
+    assert!(input.read_with(cx, |i, _| i.is_markdown()));
+    cx.update(|_, cx| prefs::edit(|t| t.rich_text_composer = false, cx))
+        .detach();
+    cx.run_until_parked();
+    assert!(input.read_with(cx, |i, _| !i.is_markdown()), "no keystroke or focus needed");
+}

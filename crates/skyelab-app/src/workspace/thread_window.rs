@@ -33,7 +33,7 @@ pub(super) fn new_prompt(window: &mut Window, cx: &mut Context<ThreadView>) -> E
 /// Settings → Chat's send shortcut on `prompt` for its text now: with submit-on-enter the field leaves a plain Enter
 /// to us (no new line); Shift-Enter still adds one. And its rich text switch. Called on every change and focus, so a
 /// setting changed elsewhere applies by the next keystroke.
-fn follow_send_shortcut(prompt: &Entity<TextInput>, cx: &mut App) {
+pub(super) fn follow_send_shortcut(prompt: &Entity<TextInput>, cx: &mut App) {
     let prefs = prefs::get(cx);
     prompt.update(cx, |p, cx| {
         let sends = prefs.send_shortcut.enter_sends(&p.value());

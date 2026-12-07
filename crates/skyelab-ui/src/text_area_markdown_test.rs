@@ -163,3 +163,12 @@ fn the_input_method_composes_inside_styled_text_and_enter_commits(cx: &mut TestA
     vcx.simulate_keystrokes("shift-enter");
     assert_eq!(value(&view, vcx), "- **粗体** 你\n- ");
 }
+
+#[gpui::test]
+fn two_blank_lines_mid_block_are_kept(cx: &mut TestAppContext) {
+    // PEP 8's two blank lines between functions: Enter there adds a third, the block stays whole.
+    let (view, vcx) = md(cx, "```\na\n\n\nb\n```");
+    vcx.simulate_keystrokes("up up enter");
+    assert_eq!(value(&view, vcx), "```\na\n\n\n\nb\n```");
+    assert_eq!(passed(&view, vcx), 0);
+}

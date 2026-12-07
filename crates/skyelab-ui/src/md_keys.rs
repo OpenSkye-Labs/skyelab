@@ -103,7 +103,9 @@ impl TextInput {
                 .rfind('\n')
                 .map_or(0, |n| n + 1);
             let prev_blank = start > 0 && text[prev..start - 1].trim().is_empty();
-            if line.trim().is_empty() && prev_blank && range.end <= end {
+            // Only at the block's open end: mid-block blank lines (between functions) stay code.
+            let at_end = text[end..].trim().is_empty();
+            if line.trim().is_empty() && prev_blank && at_end && range.end <= end {
                 // Two blank lines: they become the closing fence.
                 (prev..end, "```\n".to_owned())
             } else {

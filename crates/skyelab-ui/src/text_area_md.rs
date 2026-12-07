@@ -131,7 +131,8 @@ impl TextInput {
         area.unwrap_or_else(|| panic!("{what} is for text areas: call auto_grow first"))
     }
 
-    pub(super) fn is_markdown(&self) -> bool {
+    /// Whether live Markdown is on (a text area with `markdown`, not a code editor).
+    pub fn is_markdown(&self) -> bool {
         self.area.as_ref().is_some_and(|a| a.markdown) && !self.is_code()
     }
 
