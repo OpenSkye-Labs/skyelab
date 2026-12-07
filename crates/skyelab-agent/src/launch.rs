@@ -167,6 +167,13 @@ fn is_executable(p: &Path) -> bool {
     p.is_file()
 }
 
+/// Settings → Chat → Labs → Suggest next prompt: Claude launches add `--prompt-suggestions`, so Claude sends a
+/// predicted next prompt after each turn (one cached request against the account's plan). Off by default.
+/// shortcut: one switch for the process, set by the app before each launch; move it onto [`crate::Launch`] if it ever
+/// differs per thread.
+pub static PROMPT_SUGGESTIONS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// `deny_mcp`: `None` keeps `--strict-mcp-config` (only the `--mcp-config` file's servers); `Some(names)` lets Claude
 /// load the account's own MCP config, plugins and claude.ai connectors too, refusing those names (ones that would read
 /// as SkyeLab's server). Never the repo's: `--setting-sources user` keeps `.mcp.json` and local-scope servers out.
@@ -233,7 +240,14 @@ pub(crate) fn claude_args(
             "mcp__skyelab".as_ref(),
         ]
     }))
-    .args(resume.into_iter().flat_map(|id| ["--resume", id]));
+    .args(resume.into_iter().flat_map(|id| ["--resume", id]))
+    .args(
+        PROMPT_SUGGESTIONS
+            .load(std::sync::atomic::Ordering::Relaxed)
+            .then_some(["--prompt-suggestions", "true"])
+            .into_iter()
+            .flatten(),
+    );
 }
 
 #[cfg(test)]
@@ -269,6 +283,28 @@ mod tests {
             super::resolve_bin_in(name, &dirs(&path)).expect("found"),
             claude
         );
+    }
+
+    /// #329: `--prompt-suggestions` only while Settings' Labs switch is on.
+    #[test]
+    fn prompt_suggestions_flag_follows_the_switch() {
+        use std::sync::atomic::Ordering;
+        let args = || {
+            let mut cmd = std::process::Command::new("claude");
+            super::claude_args(&mut cmd, None, None, None, crate::Mode::Default, None);
+            cmd.get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert!(!args().iter().any(|a| a == "--prompt-suggestions"));
+        super::PROMPT_SUGGESTIONS.store(true, Ordering::Relaxed);
+        let on = args();
+        super::PROMPT_SUGGESTIONS.store(false, Ordering::Relaxed);
+        let at = on
+            .iter()
+            .position(|a| a == "--prompt-suggestions")
+            .expect("flag");
+        assert_eq!(on[at + 1], "true");
     }
 
     #[test]

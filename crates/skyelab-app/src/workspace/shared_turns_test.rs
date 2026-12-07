@@ -197,3 +197,46 @@ fn rel_never_follows_a_link_the_agent_names() {
     // Read as text: a link inside the repo stays a path inside it, never resolved to where it points.
     assert_eq!(rel(&root, &root, "link/x.rs").as_deref(), Some("link/x.rs"));
 }
+
+/// Review on #346: a turn start waits while a rewind holds its repo (the claim check through the last write), and a
+/// rewind is refused while a turn runs there.
+#[test]
+fn a_turn_start_waits_for_a_rewind_holding_its_repo() {
+    let held = hold_root(root("rewound"), None).expect("free");
+    assert!(
+        hold_root(root("rewound"), None).is_err(),
+        "TWO_REWINDS_AT_ONCE"
+    );
+    let start = std::thread::spawn(|| start_when_free("t", root("rewound")));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        !running().iter().any(|r| r.key == "t"),
+        "TURN_STARTED_DURING_REWIND"
+    );
+    drop(held);
+    start.join().expect("started");
+    assert!(running().iter().any(|r| r.key == "t"), "started once free");
+    assert!(
+        hold_root(root("rewound"), None).is_err(),
+        "REWIND_WHILE_A_TURN_RUNS"
+    );
+    ended("t");
+    drop(hold_root(root("rewound"), None).expect("free again"));
+}
+
+#[test]
+fn the_asking_threads_own_stale_entry_does_not_block_its_rewind_but_another_threads_does() {
+    start_in(&mut running(), "own-key", root("own"));
+    assert!(
+        hold_root(root("own"), None).is_err(),
+        "strict: any running entry refuses"
+    );
+    drop(hold_root(root("own"), Some("own-key")).expect("STALE_OWN_ENTRY_BLOCKED"));
+    start_in(&mut running(), "other-key", root("own"));
+    assert!(
+        hold_root(root("own"), Some("own-key")).is_err(),
+        "OTHER_THREAD_NOT_BLOCKED"
+    );
+    ended_in(&mut running(), "own-key");
+    ended_in(&mut running(), "other-key");
+}

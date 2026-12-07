@@ -18,7 +18,7 @@ mod consent;
 #[path = "composer_voice_keys_test.rs"]
 mod keys;
 
-const MIC_KEY: &str = "cmd-shift-m";
+use super::composer_voice::MIC_KEY;
 
 type Sink = Box<dyn Fn(Event) + Send + Sync>;
 
@@ -158,6 +158,12 @@ fn partials_stream_in_at_the_cursor_and_esc_restores(cx: &mut TestAppContext) {
     cx.simulate_keystrokes(MIC_KEY);
     wait_until(cx, "the recognizer started", |_| h.live() == 1);
     assert!(listening(&thread, cx), "MIC_KEY_DIDNT_START");
+    // #329: ⌘⇧D is the mic's alone in a thread (Devices moved off it).
+    assert!(
+        !ws.read_with(cx, |ws, cx| ws.devices_shown(cx)),
+        "MIC_KEY_OPENED_DEVICES"
+    );
+    assert_ne!(MIC_KEY, super::keys::OPEN_DEVICES_KEY);
     cx.simulate_keystrokes("x");
     assert_eq!(
         prompt(&thread, cx).0,

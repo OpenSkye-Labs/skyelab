@@ -316,7 +316,7 @@ fn a_docked_hint_does_not_stick_after_the_prompt_moves(cx: &mut TestAppContext) 
     let pick = super::ask_dock::PICK_HINT;
     in_window(b_window, &b, cx, |ws, window, cx| {
         view.update(cx, |t, cx| {
-            t.composer.dock_placeholder = Some(pick);
+            t.composer.dock_placeholder = Some(pick.into());
             t.prompt
                 .update(cx, |p, cx| p.set_placeholder(pick, window, cx));
         });

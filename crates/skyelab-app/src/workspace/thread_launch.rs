@@ -77,6 +77,7 @@ impl ThreadView {
         self.details.mcp.clear();
         self.stop_requested = false;
         self.launches += 1;
+        super::composer::composer_suggest::arm_launch(cx);
         self.tick_while_working(cx); // a rerun pushes no prompt, so nothing else restarts it
         let shown = super::composer::shown_prompt(&text, &attachments);
         let images = crate::workspace::image_viewer::to_store(&shown, &attachments);

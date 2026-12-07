@@ -453,6 +453,7 @@ impl Workspace {
         use gpui::prelude::FluentBuilder as _;
         el.on_action(cx.listener(Self::manage_thread))
             .on_action(cx.listener(Self::fork_thread))
+            .on_action(cx.listener(Self::edit_from_here))
             .on_action(cx.listener(Self::hand_off_thread))
             .on_action(cx.listener(Self::manage_project))
             // Only while a thread shows, so the palette doesn't offer them on an empty page.

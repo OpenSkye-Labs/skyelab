@@ -17,6 +17,7 @@ pub(crate) mod composer_context;
 mod composer_context_pick;
 #[path = "composer_draft.rs"]
 mod composer_draft;
+pub(in crate::workspace) use composer_draft::recallable;
 #[path = "composer_footer.rs"]
 mod composer_footer;
 #[path = "composer_footer_end.rs"]
@@ -84,6 +85,8 @@ pub(in crate::workspace) mod composer_stash;
 mod composer_stash_view;
 #[path = "composer_state.rs"]
 pub(in crate::workspace) mod composer_state;
+#[path = "composer_suggest.rs"]
+pub(in crate::workspace) mod composer_suggest;
 #[cfg(all(test, unix))]
 #[path = "composer_swap_test.rs"]
 mod composer_swap_test;
@@ -267,6 +270,8 @@ impl ThreadView {
                     .pt_3()
                     .text_size(ui::BODY)
                     .key_context(self.prompt_context(menu.is_some()).as_str())
+                    .on_action(cx.listener(Self::accept_suggestion))
+                    .on_action(cx.listener(Self::dismiss_suggestion))
                     // A press on the padding around the prompt focuses it, as T3's composer surface does; a window that
                     // only borrows the prompt hands it over through its own control.
                     .when(owned, |d| {

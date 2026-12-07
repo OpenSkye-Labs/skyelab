@@ -60,18 +60,6 @@ impl ThreadView {
         Some((step.min(n - 1), n))
     }
 
-    /// The composer's placeholder with no question docked: a side chat's is short, since the tools panel's lane cut
-    /// the full one mid-phrase (#188); a remote thread's names no menu.
-    pub(in crate::workspace) fn idle_placeholder(&self) -> &'static str {
-        if self.remote.is_some() {
-            super::thread::remote_link::REMOTE_PLACEHOLDER // no `@` `$` `/` `#` menus there
-        } else if self.is_side_chat() {
-            "Ask anything"
-        } else {
-            super::thread::PLACEHOLDER
-        }
-    }
-
     /// The composer's placeholder follows the dock (a side chat's idle one is short); set only when it changes, so a
     /// render never redraws itself.
     pub(in crate::workspace) fn sync_dock_placeholder(
@@ -99,11 +87,11 @@ impl ThreadView {
             self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
         }
         self.focus_new_question(window, cx);
-        let text = want.unwrap_or(self.idle_placeholder());
-        if Some(text) == self.composer.dock_placeholder {
+        let text = want.map_or_else(|| self.idle_text(cx), SharedString::from);
+        if Some(&text) == self.composer.dock_placeholder.as_ref() {
             return;
         }
-        self.composer.dock_placeholder = Some(text);
+        self.composer.dock_placeholder = Some(text.clone());
         self.prompt
             .update(cx, |p, cx| p.set_placeholder(text, window, cx));
     }

@@ -162,7 +162,7 @@ impl ThreadView {
         .detach();
     }
 
-    /// mod+s: sets the composer aside and empties it. An empty composer opens the list instead.
+    /// mod+s: sets the composer aside and empties it. An empty composer restores a lone entry, or opens the list.
     pub(in crate::workspace) fn stash_prompt(
         &mut self,
         _: &StashPrompt,
@@ -175,6 +175,10 @@ impl ThreadView {
         let live: Vec<u64> = self.chips_in(&text).iter().map(|c| c.id).collect();
         let composer = &mut self.composer;
         if text.trim().is_empty() && composer.attachments.is_empty() {
+            // One held: restored directly (T3's); more open the list.
+            if let ([row], None) = (PromptStash::rows(cx), composer.stash_open) {
+                return self.restore_stash(row.owner.clone(), window, cx);
+            }
             composer.stash_open = match composer.stash_open {
                 Some(_) => None,
                 None => Some(0),

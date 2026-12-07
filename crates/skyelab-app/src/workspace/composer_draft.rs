@@ -79,15 +79,25 @@ pub(crate) struct ComposerExtras {
     saved_files: Vec<(String, usize)>,
     /// The history entry shown: its index among this thread's prompts, and its text.
     history: Option<(usize, String)>,
+    /// Prompts sent since the app started that carried chips: the sent text → what was typed, and the chips. Recall
+    /// brings them back as chips (an older prompt comes back as the text it sent).
+    pub sent_chips: Vec<(String, String, Vec<super::composer_context::ContextChip>)>,
+    /// The chips the shown history entry brought back, which leave with it.
+    pub recalled: Vec<u64>,
     /// The thread this one was forked or handed off from: its id, and the link's label ("Forked from …" or
     /// "Continued from …").
     pub forked_from: Option<(i64, SharedString)>,
+    /// Claude's suggested next prompt (Labs, `composer_suggest.rs`), shown as the empty prompt's placeholder.
+    pub suggestion: Option<SharedString>,
+    /// A turn ended and no message followed yet: only then may its guess arrive (one landing after a queued send
+    /// would show the old turn's guess once the new one ends).
+    pub suggestion_open: bool,
     /// A draft started from the Pull requests page: the PR its row links once the first message saves it.
     pub pending_pr: Option<String>,
 }
 
 /// A shown prompt as the composer can hold it again: without its "Attached: …" line (`None` for files alone).
-fn recallable(shown: &str) -> Option<&str> {
+pub(in crate::workspace) fn recallable(shown: &str) -> Option<&str> {
     if shown.starts_with("Attached: ") {
         return None;
     }
@@ -261,8 +271,53 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = entry.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
-        self.composer.extras.history = entry;
+        let recalled = std::mem::take(&mut self.composer.extras.recalled);
+        self.composer.contexts.retain(|c| !recalled.contains(&c.id));
+        let sent = entry.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
+        let held = self
+            .composer
+            .extras
+            .sent_chips
+            .iter()
+            .rev()
+            .find(|(k, ..)| *k == sent);
+        let (text, chips) = match held {
+            Some((_, typed, chips)) => (typed.clone(), chips.clone()),
+            None => (sent, Vec::new()),
+        };
+        // Checked again (`add_context`): a thread or PR chip comes back only on the account it was picked under.
+        // Never past the cap, where a push would drop one of the user's own chips.
+        let room =
+            super::composer_context::MAX_CONTEXTS.saturating_sub(self.composer.contexts.len());
+        if chips.len() > room {
+            self.composer.notice = Some(
+                "Some of that message's context didn't come back: the composer already holds as many chips as it \
+                 can."
+                    .into(),
+            );
+        }
+        // Each chip gets a new id and the typed text's markers follow it (as a stash restore does); a refused chip's
+        // marker, and a file's (recall brings no files back), reads as its name.
+        let mut ids = Vec::new();
+        for c in chips.into_iter().take(room) {
+            let (old, thread) = (c.id, c.thread);
+            let Some(id) = self.add_context(c.kind, c.label, c.text, c.bound, cx) else {
+                continue;
+            };
+            self.composer.extras.recalled.push(id);
+            if let Some(chip) = self.composer.contexts.iter_mut().find(|x| x.id == id) {
+                chip.thread = thread; // its hover card
+                ids.push((
+                    old.to_string(),
+                    super::composer_inline::context_marker(chip),
+                ));
+            }
+        }
+        let text = super::composer_inline::remap(&text, |m| {
+            let found = ids.iter().find(|(old, _)| !m.file && old == m.id);
+            found.map(|(_, new)| new.clone())
+        });
+        self.composer.extras.history = entry.map(|(i, _)| (i, text.clone()));
         self.set_prompt(text, window, cx);
         cx.notify();
     }
