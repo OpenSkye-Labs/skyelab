@@ -1,14 +1,14 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
 agent-error.md (light, 200 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 200 px): frame	416692 bytes, fnv1a 0ef6ad23ee52238a
+agent-error.md (light, 200 px): frame	416721 bytes, fnv1a 038b29976f7a442b
 agent-plan.md (light, 200 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 200 px): frame	405514 bytes, fnv1a ab6c2a6c3f691f0b
 edge-image.md (light, 200 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 200 px): frame	54220 bytes, fnv1a 4e8855f998c98fe9
 edge-inline.md (light, 200 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 200 px): frame	381132 bytes, fnv1a dc916c9c079a0daa
+edge-inline.md (light, 200 px): frame	381147 bytes, fnv1a 5f786097efdbd642
 fake-timeline.md (light, 200 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 200 px): frame	104012 bytes, fnv1a b1b835bf19734af4
+fake-timeline.md (light, 200 px): frame	104002 bytes, fnv1a f64d4a4e23013388
 inline-breaks.md (light, 200 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 200 px): frame	378951 bytes, fnv1a 76e06737d2288f23
 inline-flow.md (light, 200 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -16,15 +16,15 @@ inline-flow.md (light, 200 px): frame	1587871 bytes, fnv1a ffa925da774e79bb
 inline-img.md (light, 200 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 200 px): frame	68371 bytes, fnv1a 7e292e3a9b8b3e83
 agent-error.md (light, 247 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 247 px): frame	410281 bytes, fnv1a 9468d371970439de
+agent-error.md (light, 247 px): frame	410332 bytes, fnv1a ed17bf3ea5f256ff
 agent-plan.md (light, 247 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 247 px): frame	405228 bytes, fnv1a 4f5e320c4ea05dc9
 edge-image.md (light, 247 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 247 px): frame	54224 bytes, fnv1a 5e9976908aacd40a
 edge-inline.md (light, 247 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 247 px): frame	381282 bytes, fnv1a 746da9a3d82f2aef
+edge-inline.md (light, 247 px): frame	381294 bytes, fnv1a 85a02877a607e384
 fake-timeline.md (light, 247 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 247 px): frame	104019 bytes, fnv1a 0a7b7338d56728ad
+fake-timeline.md (light, 247 px): frame	104003 bytes, fnv1a 946aee502d1d82eb
 inline-breaks.md (light, 247 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 247 px): frame	378879 bytes, fnv1a 420637d14025c0ec
 inline-flow.md (light, 247 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -32,15 +32,15 @@ inline-flow.md (light, 247 px): frame	1578296 bytes, fnv1a 49c643c27125ed06
 inline-img.md (light, 247 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 247 px): frame	68350 bytes, fnv1a b22647ec63a85724
 agent-error.md (light, 290 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 290 px): frame	410237 bytes, fnv1a 183b1f6c7643c55d
+agent-error.md (light, 290 px): frame	410291 bytes, fnv1a 873ffa59bcc97110
 agent-plan.md (light, 290 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 290 px): frame	405166 bytes, fnv1a c5b953cdd35a10f8
 edge-image.md (light, 290 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 290 px): frame	54228 bytes, fnv1a 017368733a4f8985
 edge-inline.md (light, 290 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 290 px): frame	380866 bytes, fnv1a c15fb41831b1bfa0
+edge-inline.md (light, 290 px): frame	380880 bytes, fnv1a 77476fcd04f69f32
 fake-timeline.md (light, 290 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 290 px): frame	103990 bytes, fnv1a ee715bd85cff3023
+fake-timeline.md (light, 290 px): frame	103982 bytes, fnv1a 118c23cfc80264ea
 inline-breaks.md (light, 290 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 290 px): frame	378837 bytes, fnv1a f3a50e8aee2e5438
 inline-flow.md (light, 290 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -48,15 +48,15 @@ inline-flow.md (light, 290 px): frame	1575317 bytes, fnv1a 954bd5e680d7ccb0
 inline-img.md (light, 290 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 290 px): frame	68355 bytes, fnv1a b892a06c86f2e54b
 agent-error.md (light, 351 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 351 px): frame	410018 bytes, fnv1a 93bd38c9154a420e
+agent-error.md (light, 351 px): frame	410048 bytes, fnv1a f97d3bba7a248309
 agent-plan.md (light, 351 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 351 px): frame	405066 bytes, fnv1a f16f2f4e6324219a
 edge-image.md (light, 351 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 351 px): frame	54228 bytes, fnv1a d468150bf416f9d5
 edge-inline.md (light, 351 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 351 px): frame	381001 bytes, fnv1a b46314d1acdbd062
+edge-inline.md (light, 351 px): frame	381013 bytes, fnv1a d397b4e1ee370bc1
 fake-timeline.md (light, 351 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 351 px): frame	103995 bytes, fnv1a bb87d335c4007436
+fake-timeline.md (light, 351 px): frame	103991 bytes, fnv1a f7cc5662d5b7485b
 inline-breaks.md (light, 351 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 351 px): frame	378871 bytes, fnv1a 5a6fabe2a62bf8c2
 inline-flow.md (light, 351 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -64,15 +64,15 @@ inline-flow.md (light, 351 px): frame	1572165 bytes, fnv1a 61ecb326073f24cd
 inline-img.md (light, 351 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 351 px): frame	68348 bytes, fnv1a bf656d5442ecea62
 agent-error.md (light, 403 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 403 px): frame	409880 bytes, fnv1a 2dbd2e9d3cfa2d71
+agent-error.md (light, 403 px): frame	409959 bytes, fnv1a 5cedee5a21bae849
 agent-plan.md (light, 403 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 403 px): frame	404989 bytes, fnv1a 9d554a3e269aee61
 edge-image.md (light, 403 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 403 px): frame	54235 bytes, fnv1a 5cd327da9db40f2a
 edge-inline.md (light, 403 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 403 px): frame	380988 bytes, fnv1a e644e050e8f5776f
+edge-inline.md (light, 403 px): frame	380989 bytes, fnv1a 76c217fc9674f557
 fake-timeline.md (light, 403 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 403 px): frame	103990 bytes, fnv1a 91be095b71b1cd8d
+fake-timeline.md (light, 403 px): frame	103975 bytes, fnv1a 17eb46df5dcac770
 inline-breaks.md (light, 403 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 403 px): frame	378866 bytes, fnv1a 11729077a8126ccf
 inline-flow.md (light, 403 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -80,15 +80,15 @@ inline-flow.md (light, 403 px): frame	1575186 bytes, fnv1a 0c56d91537f8b9ed
 inline-img.md (light, 403 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 403 px): frame	68371 bytes, fnv1a 215ef6c8aeec33d9
 agent-error.md (light, 466 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 466 px): frame	406835 bytes, fnv1a 6dd0790513167be6
+agent-error.md (light, 466 px): frame	406831 bytes, fnv1a cff45ab4c6791c4e
 agent-plan.md (light, 466 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 466 px): frame	404906 bytes, fnv1a ad8e2c9d6e389070
 edge-image.md (light, 466 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 466 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (light, 466 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 466 px): frame	380974 bytes, fnv1a bcb8ae02230554f6
+edge-inline.md (light, 466 px): frame	380988 bytes, fnv1a 5cdf62e03b317bcd
 fake-timeline.md (light, 466 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 466 px): frame	103986 bytes, fnv1a 39b7f6734e422ed6
+fake-timeline.md (light, 466 px): frame	103984 bytes, fnv1a 9a1d289e84ad866f
 inline-breaks.md (light, 466 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 466 px): frame	378920 bytes, fnv1a be1265ab04d96d92
 inline-flow.md (light, 466 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -96,15 +96,15 @@ inline-flow.md (light, 466 px): frame	1572087 bytes, fnv1a a8a099ce7aa19b2b
 inline-img.md (light, 466 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 466 px): frame	68371 bytes, fnv1a 215ef6c8aeec33d9
 agent-error.md (light, 512 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 512 px): frame	407116 bytes, fnv1a 6ea32d1779a09eb7
+agent-error.md (light, 512 px): frame	407252 bytes, fnv1a 9795638d4338d1bf
 agent-plan.md (light, 512 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 512 px): frame	404906 bytes, fnv1a 4ddf8f32fa87fb0d
 edge-image.md (light, 512 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 512 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (light, 512 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 512 px): frame	380998 bytes, fnv1a 86158d17fd85621c
+edge-inline.md (light, 512 px): frame	381017 bytes, fnv1a 5df7c6cbab325df9
 fake-timeline.md (light, 512 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 512 px): frame	104006 bytes, fnv1a b02ebd250bd394f9
+fake-timeline.md (light, 512 px): frame	104022 bytes, fnv1a d7f931cfe22d6c69
 inline-breaks.md (light, 512 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 512 px): frame	378906 bytes, fnv1a 49ba971021d8461c
 inline-flow.md (light, 512 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -112,15 +112,15 @@ inline-flow.md (light, 512 px): frame	1572112 bytes, fnv1a e0e20bfbede77a32
 inline-img.md (light, 512 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 512 px): frame	68371 bytes, fnv1a 215ef6c8aeec33d9
 agent-error.md (light, 577 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 577 px): frame	407074 bytes, fnv1a 0fc5bad645de538f
+agent-error.md (light, 577 px): frame	407255 bytes, fnv1a 16e5e174d864b97a
 agent-plan.md (light, 577 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 577 px): frame	405277 bytes, fnv1a 5d6045780fdc791a
 edge-image.md (light, 577 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 577 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (light, 577 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 577 px): frame	380805 bytes, fnv1a 3296c70cae96b857
+edge-inline.md (light, 577 px): frame	380814 bytes, fnv1a f915dd12c0ec9a5f
 fake-timeline.md (light, 577 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 577 px): frame	104082 bytes, fnv1a baf0e8bf95487945
+fake-timeline.md (light, 577 px): frame	104096 bytes, fnv1a d2ef10fd6d5b2c9f
 inline-breaks.md (light, 577 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 577 px): frame	378910 bytes, fnv1a 3064c5eac93aba70
 inline-flow.md (light, 577 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -128,15 +128,15 @@ inline-flow.md (light, 577 px): frame	1569856 bytes, fnv1a e80c27776d8e03c9
 inline-img.md (light, 577 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 577 px): frame	68371 bytes, fnv1a 215ef6c8aeec33d9
 agent-error.md (light, 611 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 611 px): frame	406995 bytes, fnv1a 84ad100bdc2a0260
+agent-error.md (light, 611 px): frame	407107 bytes, fnv1a 3801b55e6b769cfc
 agent-plan.md (light, 611 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 611 px): frame	405293 bytes, fnv1a 76fbfd329e5fb818
 edge-image.md (light, 611 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 611 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (light, 611 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 611 px): frame	381007 bytes, fnv1a b1aa5e29c178f74f
+edge-inline.md (light, 611 px): frame	381019 bytes, fnv1a 4cee37e887cd1411
 fake-timeline.md (light, 611 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 611 px): frame	104080 bytes, fnv1a 046d833f7842c1ff
+fake-timeline.md (light, 611 px): frame	104093 bytes, fnv1a 730612e9116b7935
 inline-breaks.md (light, 611 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 611 px): frame	378942 bytes, fnv1a dc63e3fd41cc1e43
 inline-flow.md (light, 611 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -144,15 +144,15 @@ inline-flow.md (light, 611 px): frame	1567126 bytes, fnv1a 2c724979d9bc6a97
 inline-img.md (light, 611 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (light, 611 px): frame	68371 bytes, fnv1a 215ef6c8aeec33d9
 agent-error.md (light, 700 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (light, 700 px): frame	406992 bytes, fnv1a 1781caa3015e441a
+agent-error.md (light, 700 px): frame	407121 bytes, fnv1a e3739f2a9ce0351e
 agent-plan.md (light, 700 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (light, 700 px): frame	405320 bytes, fnv1a b0fa8c776f1734d0
 edge-image.md (light, 700 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (light, 700 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (light, 700 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (light, 700 px): frame	380986 bytes, fnv1a 1aa846947c9d44cd
+edge-inline.md (light, 700 px): frame	381001 bytes, fnv1a 5b8f36792c596166
 fake-timeline.md (light, 700 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (light, 700 px): frame	104084 bytes, fnv1a 243402eb8414185b
+fake-timeline.md (light, 700 px): frame	104097 bytes, fnv1a bcba594a91eedfed
 inline-breaks.md (light, 700 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (light, 700 px): frame	378868 bytes, fnv1a 6cf80594fbf8ecf7
 inline-flow.md (light, 700 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d

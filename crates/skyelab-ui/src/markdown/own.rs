@@ -5,6 +5,7 @@
 //! task boxes, quotes, rules, code blocks, tables, HTML blocks, custom blocks, find marks and the stream fade.
 
 mod blocks;
+mod code_block;
 mod copy;
 pub mod fade;
 mod flow;

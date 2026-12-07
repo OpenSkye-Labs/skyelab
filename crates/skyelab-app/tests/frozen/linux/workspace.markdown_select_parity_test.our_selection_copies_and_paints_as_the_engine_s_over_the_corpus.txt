@@ -1,19 +1,19 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
-agent-error.md / drag whole	4386 bytes, fnv1a 721e9ca0e423fcb7
-agent-error.md / drag top to middle	2140 bytes, fnv1a 158b742cbd33da48
-agent-error.md / drag middle to three quarters	1533 bytes, fnv1a df2dfc0f4580b346
-agent-error.md / drag up from the blank space below	2268 bytes, fnv1a b6b626f2b0e3f998
+agent-error.md / drag whole	4387 bytes, fnv1a ee5f09f7c73b6803
+agent-error.md / drag top to middle	2141 bytes, fnv1a 7f21a87e29d03210
+agent-error.md / drag middle to three quarters	1533 bytes, fnv1a 3e9e370f95b9522c
+agent-error.md / drag up from the blank space below	2268 bytes, fnv1a b54ce8171357767c
 agent-error.md / double click at 0.03	#fnv1a64:8331ef11dd223d9d len:177
 agent-error.md / triple click at 0.03	#fnv1a64:6a6f115189c96f81 len:793
 agent-error.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-error.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-error.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-error.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-agent-error.md / double click at 0.75	#fnv1a64:f07817ee0db6b31b len:181
-agent-error.md / triple click at 0.75	#fnv1a64:8974def70e2a8ec3 len:700
-agent-error.md / double click at 0.97	#fnv1a64:b138c62ff04d5273 len:180
-agent-error.md / triple click at 0.97	#fnv1a64:3b0f38307aabb71b len:356
-agent-error.md / drag then shift-click	3640 bytes, fnv1a d0ee11bb3f717f71
+agent-error.md / double click at 0.75	#fnv1a64:54287132874e580c len:181
+agent-error.md / triple click at 0.75	#fnv1a64:190adcd99906ef72 len:700
+agent-error.md / double click at 0.97	#fnv1a64:4d75660d2105f87e len:180
+agent-error.md / triple click at 0.97	#fnv1a64:363b8db084c7ce1d len:356
+agent-error.md / drag then shift-click	3641 bytes, fnv1a d892c55074611a23
 agent-error.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-plan.md / drag whole	4567 bytes, fnv1a 028cda72bd76ab70
 agent-plan.md / drag top to middle	2436 bytes, fnv1a 5cbcc9cda4a3fbeb
@@ -31,24 +31,24 @@ agent-plan.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nqua
 agent-plan.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-plan.md / drag then shift-click	3736 bytes, fnv1a 30815ba957163e73
 agent-plan.md / double click then drag	1708 bytes, fnv1a 5be6b19e3f2c6a63
-agent-review.md / drag whole	7011 bytes, fnv1a 182c7b6dc0d93cc1
-agent-review.md / drag top to middle	3982 bytes, fnv1a 16aff727fea3fe6d
-agent-review.md / drag middle to three quarters	1735 bytes, fnv1a 1c55cbe015528b04
+agent-review.md / drag whole	7014 bytes, fnv1a 4823ca8ca26bdad3
+agent-review.md / drag top to middle	3561 bytes, fnv1a 22373cb8aa546e6d
+agent-review.md / drag middle to three quarters	1774 bytes, fnv1a 4acfa5b7d729ecbb
 agent-review.md / drag up from the blank space below	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-review.md / double click at 0.03	#fnv1a64:4686d01a23740f4c len:168
 agent-review.md / triple click at 0.03	#fnv1a64:dad9bbc5aba1fff5 len:285
-agent-review.md / double click at 0.25	#fnv1a64:4209935ee013313e len:170
-agent-review.md / triple click at 0.25	#fnv1a64:73011185e7d83618 len:820
-agent-review.md / double click at 0.5	#fnv1a64:c2c7f7d963e2b3f8 len:175
-agent-review.md / triple click at 0.5	#fnv1a64:b8d830401241220a len:480
+agent-review.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+agent-review.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+agent-review.md / double click at 0.5	#fnv1a64:cb11f0729fbe26fb len:177
+agent-review.md / triple click at 0.5	#fnv1a64:40038757a4514015 len:1196
 agent-review.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-review.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-review.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-review.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-agent-review.md / drag then shift-click	5299 bytes, fnv1a 7eef8d50cb556556
-agent-review.md / double click then drag	2320 bytes, fnv1a 148d4dd8c8a204f0
+agent-review.md / drag then shift-click	5302 bytes, fnv1a eca3a8fbdf01ede3
+agent-review.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 agent-review.md / drag from a table cell	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-blocks.md / drag whole	6287 bytes, fnv1a 337af8d89082d469
+edge-blocks.md / drag whole	6288 bytes, fnv1a 6deeeb62a31cab04
 edge-blocks.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / drag up from the blank space below	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -56,8 +56,8 @@ edge-blocks.md / double click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nqu
 edge-blocks.md / triple click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-blocks.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-blocks.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+edge-blocks.md / double click at 0.5	#fnv1a64:7510baf3dd166aec len:178
+edge-blocks.md / triple click at 0.5	#fnv1a64:7510baf3dd166aec len:178
 edge-blocks.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -65,7 +65,7 @@ edge-blocks.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nqu
 edge-blocks.md / drag then shift-click	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-blocks.md / drag from a table cell	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-crlf.md / drag whole	#fnv1a64:3f6da24e2cf80cee len:638
+edge-crlf.md / drag whole	#fnv1a64:9750457852c6a515 len:638
 edge-crlf.md / drag top to middle	#fnv1a64:db9862b45a144baa len:488
 edge-crlf.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-crlf.md / drag up from the blank space below	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -79,7 +79,7 @@ edge-crlf.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquad
 edge-crlf.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-crlf.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-crlf.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-crlf.md / drag then shift-click	#fnv1a64:ca8c6f29997e4d46 len:627
+edge-crlf.md / drag then shift-click	#fnv1a64:db9862b45a144baa len:488
 edge-crlf.md / double click then drag	#fnv1a64:7175b4fe195b733c len:329
 edge-html-in-marks.md / drag whole	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-html-in-marks.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -114,21 +114,21 @@ edge-image.md / double click at 0.97	#fnv1a64:ebdf064005805f06 len:188
 edge-image.md / triple click at 0.97	#fnv1a64:0e449e8ccb9962e1 len:275
 edge-image.md / drag then shift-click	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-image.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-edge-inline.md / drag whole	4258 bytes, fnv1a 816bd7a6b6c559c1
+edge-inline.md / drag whole	4258 bytes, fnv1a 6c2b5ead455b8111
 edge-inline.md / drag top to middle	2863 bytes, fnv1a e1b5cb6963a8b137
-edge-inline.md / drag middle to three quarters	#fnv1a64:935aef4d143519aa len:923
-edge-inline.md / drag up from the blank space below	#fnv1a64:27fe3462057f67f0 len:1486
+edge-inline.md / drag middle to three quarters	#fnv1a64:0e349e309e62f9b2 len:775
+edge-inline.md / drag up from the blank space below	#fnv1a64:f91d4b50a78d9fec len:1486
 edge-inline.md / double click at 0.03	#fnv1a64:ed981ca0139df6a5 len:176
 edge-inline.md / triple click at 0.03	#fnv1a64:883ba6f2fd50e68d len:584
 edge-inline.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-inline.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-inline.md / double click at 0.5	#fnv1a64:ac39ad78e03eb90e len:170
 edge-inline.md / triple click at 0.5	#fnv1a64:95ef3b322328c17e len:545
-edge-inline.md / double click at 0.75	#fnv1a64:0c46f56c3535f902 len:173
-edge-inline.md / triple click at 0.75	#fnv1a64:a83d4719465e74f3 len:186
-edge-inline.md / double click at 0.97	#fnv1a64:b3c997a92b2a0d33 len:173
-edge-inline.md / triple click at 0.97	#fnv1a64:c37cdeaa8ed6f6a7 len:222
-edge-inline.md / drag then shift-click	3707 bytes, fnv1a 7b4b57511ccb4ddc
+edge-inline.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+edge-inline.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+edge-inline.md / double click at 0.97	#fnv1a64:5eb441f618175c4a len:173
+edge-inline.md / triple click at 0.97	#fnv1a64:9d0fb50122873250 len:222
+edge-inline.md / drag then shift-click	3567 bytes, fnv1a 83b54dea5a4b8012
 edge-inline.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-panic.md / drag whole	#fnv1a64:5e7699e2859bbe28 len:334
 edge-panic.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -146,21 +146,21 @@ edge-panic.md / double click at 0.97	#fnv1a64:2f604a2ef393b011 len:171
 edge-panic.md / triple click at 0.97	#fnv1a64:6cfcd48d3c46abb6 len:333
 edge-panic.md / drag then shift-click	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 edge-panic.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / drag whole	#fnv1a64:14fe04a839fdbd8f len:1327
-fake-mermaid.md / drag top to middle	#fnv1a64:395ada6362ded78b len:646
-fake-mermaid.md / drag middle to three quarters	#fnv1a64:5dfc8c0da220293a len:398
-fake-mermaid.md / drag up from the blank space below	#fnv1a64:42165c0b9cc7133b len:713
+fake-mermaid.md / drag whole	#fnv1a64:eb182f42af088294 len:1327
+fake-mermaid.md / drag top to middle	#fnv1a64:4583a6aa3308a0b4 len:833
+fake-mermaid.md / drag middle to three quarters	#fnv1a64:57549f636e19cd96 len:512
+fake-mermaid.md / drag up from the blank space below	#fnv1a64:6c4f123fa49e0871 len:526
 fake-mermaid.md / double click at 0.03	#fnv1a64:1ca0aa77e90dbafb len:171
 fake-mermaid.md / triple click at 0.03	#fnv1a64:add27dd0747fe97e len:201
 fake-mermaid.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 fake-mermaid.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+fake-mermaid.md / double click at 0.5	#fnv1a64:0f2b3f9174e25474 len:175
+fake-mermaid.md / triple click at 0.5	#fnv1a64:76d38721c1dc03e4 len:225
+fake-mermaid.md / double click at 0.75	#fnv1a64:87cb7ce9b3ef98a0 len:179
+fake-mermaid.md / triple click at 0.75	#fnv1a64:50fa229707691c49 len:197
 fake-mermaid.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 fake-mermaid.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-mermaid.md / drag then shift-click	#fnv1a64:5ae2a9279fd08384 len:1001
+fake-mermaid.md / drag then shift-click	#fnv1a64:812ed6904e0c7b90 len:1160
 fake-mermaid.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 fake-table.md / drag whole	1537 bytes, fnv1a 2a8e692244e9bc63
 fake-table.md / drag top to middle	#fnv1a64:991ab68269bad6de len:1034
@@ -179,21 +179,21 @@ fake-table.md / triple click at 0.97	#fnv1a64:62bdd3d7fd6b7bab len:193
 fake-table.md / drag then shift-click	#fnv1a64:ca460e8300253003 len:1443
 fake-table.md / double click then drag	#fnv1a64:60596249c409c598 len:193
 fake-table.md / drag from a table cell	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-timeline.md / drag whole	1692 bytes, fnv1a 807ea4120877e851
-fake-timeline.md / drag top to middle	#fnv1a64:a915e493e86f17c4 len:734
+fake-timeline.md / drag whole	1692 bytes, fnv1a 0e7b1dfaca4e6376
+fake-timeline.md / drag top to middle	#fnv1a64:36297a217deca2d3 len:734
 fake-timeline.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-timeline.md / drag up from the blank space below	#fnv1a64:cec7a396e50dfca6 len:1075
+fake-timeline.md / drag up from the blank space below	#fnv1a64:d879741101bc0f58 len:1075
 fake-timeline.md / double click at 0.03	#fnv1a64:7fc504e06b7a8783 len:173
 fake-timeline.md / triple click at 0.03	#fnv1a64:e18fd9aa12f077f7 len:237
 fake-timeline.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 fake-timeline.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-fake-timeline.md / double click at 0.5	#fnv1a64:ff81c45a08952ec5 len:179
-fake-timeline.md / triple click at 0.5	#fnv1a64:3f7c72d0dfa0493d len:195
-fake-timeline.md / double click at 0.75	#fnv1a64:becf67eb6f9ca4b8 len:169
-fake-timeline.md / triple click at 0.75	#fnv1a64:f9c582a4ac1ea0c3 len:329
-fake-timeline.md / double click at 0.97	#fnv1a64:3b28d79ed47cd775 len:177
-fake-timeline.md / triple click at 0.97	#fnv1a64:f6fc37b1113eb92b len:218
-fake-timeline.md / drag then shift-click	#fnv1a64:4f7344c5a1052aed len:1158
+fake-timeline.md / double click at 0.5	#fnv1a64:98866798c56d0d03 len:179
+fake-timeline.md / triple click at 0.5	#fnv1a64:5bc6ae7818a520df len:195
+fake-timeline.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+fake-timeline.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+fake-timeline.md / double click at 0.97	#fnv1a64:7eba319c3dd432b9 len:177
+fake-timeline.md / triple click at 0.97	#fnv1a64:e691444ff323323f len:218
+fake-timeline.md / drag then shift-click	#fnv1a64:c0fcccd54c08683f len:872
 fake-timeline.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-blocks.md / drag whole	#fnv1a64:7dfed6b21f4d22d9 len:744
 html-blocks.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -211,22 +211,22 @@ html-blocks.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nqu
 html-blocks.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-blocks.md / drag then shift-click	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-blocks.md / double click then drag	#fnv1a64:63852f7a16520695 len:193
-html-entities.md / drag whole	#fnv1a64:c7a000c41f0bd5b4 len:940
-html-entities.md / drag top to middle	#fnv1a64:34f1ea939df397c2 len:600
+html-entities.md / drag whole	#fnv1a64:31c387958288f09b len:940
+html-entities.md / drag top to middle	#fnv1a64:97e86275805124b5 len:427
 html-entities.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-entities.md / drag up from the blank space below	#fnv1a64:63bc0d60284cd5e5 len:378
+html-entities.md / drag up from the blank space below	#fnv1a64:991e4bb4a0edc4a7 len:538
 html-entities.md / double click at 0.03	#fnv1a64:34ce7e118ea94df4 len:172
 html-entities.md / triple click at 0.03	#fnv1a64:549badce65ce1b6a len:241
 html-entities.md / double click at 0.25	#fnv1a64:c06c9eb4df5ad20a len:169
 html-entities.md / triple click at 0.25	#fnv1a64:81191ca387086b1a len:220
-html-entities.md / double click at 0.5	#fnv1a64:3c2b1311aec24344 len:171
-html-entities.md / triple click at 0.5	#fnv1a64:73ddd5bb2ebab977 len:348
+html-entities.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+html-entities.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-entities.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-entities.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-entities.md / double click at 0.97	#fnv1a64:e687fecd53b0125e len:170
-html-entities.md / triple click at 0.97	#fnv1a64:94d0d2d90fa405c6 len:213
-html-entities.md / drag then shift-click	#fnv1a64:4455016a99ed5fc5 len:747
-html-entities.md / double click then drag	#fnv1a64:09e47404e55ac5d7 len:355
+html-entities.md / double click at 0.97	#fnv1a64:a80958d34178ed33 len:170
+html-entities.md / triple click at 0.97	#fnv1a64:ccef8ac57a26bf4d len:213
+html-entities.md / drag then shift-click	#fnv1a64:b7b7aa04548db579 len:747
+html-entities.md / double click then drag	#fnv1a64:e0e8088a98c0329c len:182
 html-inline.md / drag whole	1981 bytes, fnv1a 09279ffa7f332466
 html-inline.md / drag top to middle	#fnv1a64:a1e52ee04446d0d4 len:1264
 html-inline.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -261,16 +261,16 @@ html-malformed.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\
 html-malformed.md / drag then shift-click	#fnv1a64:fc57767188db11ed len:1540
 html-malformed.md / double click then drag	#fnv1a64:4b6294567330384e len:547
 html-malformed.md / drag from a table cell	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-nested.md / drag whole	5709 bytes, fnv1a 3a6188b50d975e85
+html-nested.md / drag whole	5709 bytes, fnv1a 6eb92963e8e40a8f
 html-nested.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-nested.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+html-nested.md / drag middle to three quarters	#fnv1a64:5def25cd8958ded4 len:1453
 html-nested.md / drag up from the blank space below	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / double click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / triple click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-nested.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-html-nested.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+html-nested.md / double click at 0.5	#fnv1a64:4ce3b6b206768579 len:171
+html-nested.md / triple click at 0.5	#fnv1a64:b3a35d98b73e6a50 len:473
 html-nested.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 html-nested.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -342,10 +342,10 @@ inline-img.md / double click at 0.97	#fnv1a64:841ee1e6db0c5a6b len:178
 inline-img.md / triple click at 0.97	#fnv1a64:7214ac1fa7e26fa4 len:191
 inline-img.md / drag then shift-click	#fnv1a64:7acedeb4bd33263c len:1326
 inline-img.md / double click then drag	#fnv1a64:cc9bd71d3aa3c6c8 len:367
-kitchen-sink.md / drag whole	4250 bytes, fnv1a 4d1d3712c3672378
-kitchen-sink.md / drag top to middle	2350 bytes, fnv1a c0e065bb13efa917
+kitchen-sink.md / drag whole	4250 bytes, fnv1a 71915a65d6a154b1
+kitchen-sink.md / drag top to middle	2487 bytes, fnv1a 835717c66c62830a
 kitchen-sink.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-kitchen-sink.md / drag up from the blank space below	1925 bytes, fnv1a a84077965ecbc846
+kitchen-sink.md / drag up from the blank space below	1798 bytes, fnv1a 7abd78eb988d8bcc
 kitchen-sink.md / double click at 0.03	#fnv1a64:014ec6e95abae197 len:181
 kitchen-sink.md / triple click at 0.03	#fnv1a64:f43a515fbd299dc5 len:189
 kitchen-sink.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
@@ -354,43 +354,43 @@ kitchen-sink.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nqu
 kitchen-sink.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 kitchen-sink.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 kitchen-sink.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-kitchen-sink.md / double click at 0.97	#fnv1a64:f8d978b369c188f8 len:180
-kitchen-sink.md / triple click at 0.97	#fnv1a64:955c1203cf11db09 len:193
-kitchen-sink.md / drag then shift-click	3593 bytes, fnv1a e53c17213729b84a
+kitchen-sink.md / double click at 0.97	#fnv1a64:68d2606ec01b006d len:180
+kitchen-sink.md / triple click at 0.97	#fnv1a64:e440f81cc2f401c2 len:193
+kitchen-sink.md / drag then shift-click	3593 bytes, fnv1a b65457be7a77a394
 kitchen-sink.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 kitchen-sink.md / drag from a table cell	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-agent.md / drag whole	2609 bytes, fnv1a f4f3a86e3b835248
-plain-agent.md / drag top to middle	1626 bytes, fnv1a 9e56cec172963101
-plain-agent.md / drag middle to three quarters	#fnv1a64:757645c5fd333337 len:801
-plain-agent.md / drag up from the blank space below	#fnv1a64:6042dcb2f493ea53 len:1211
+plain-agent.md / drag whole	2609 bytes, fnv1a 27eb07bf5b0cc4fc
+plain-agent.md / drag top to middle	1681 bytes, fnv1a feade45bf99fa6cb
+plain-agent.md / drag middle to three quarters	#fnv1a64:c87b7a2488a94345 len:568
+plain-agent.md / drag up from the blank space below	#fnv1a64:740c505c38be04e2 len:1008
 plain-agent.md / double click at 0.03	#fnv1a64:fc4371a291ee3041 len:167
 plain-agent.md / triple click at 0.03	#fnv1a64:cb921868eb442333 len:191
 plain-agent.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-agent.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-agent.md / double click at 0.5	#fnv1a64:82ab4d00a7b7da40 len:182
-plain-agent.md / triple click at 0.5	#fnv1a64:e3b1bc7770a6b945 len:311
+plain-agent.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+plain-agent.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-agent.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-agent.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-agent.md / double click at 0.97	#fnv1a64:bc586fc4d3f37cd3 len:170
-plain-agent.md / triple click at 0.97	#fnv1a64:ef972549922c8e48 len:209
-plain-agent.md / drag then shift-click	2182 bytes, fnv1a 74d4df18a223da77
+plain-agent.md / double click at 0.97	#fnv1a64:55cd71c36e391240 len:170
+plain-agent.md / triple click at 0.97	#fnv1a64:3e18cef6c44454bd len:209
+plain-agent.md / drag then shift-click	2182 bytes, fnv1a 1d212bc3f2082d9d
 plain-agent.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / drag whole	6361 bytes, fnv1a cde73e49d9fd1fa4
-plain-blocks.md / drag top to middle	3796 bytes, fnv1a 8dcf28ee92d88fff
+plain-blocks.md / drag whole	6361 bytes, fnv1a 6b88a11b13052140
+plain-blocks.md / drag top to middle	3928 bytes, fnv1a 0b38917041bad15d
 plain-blocks.md / drag middle to three quarters	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-blocks.md / drag up from the blank space below	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-blocks.md / double click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-blocks.md / triple click at 0.03	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / double click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / triple click at 0.25	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / double click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / triple click at 0.5	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / double click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / triple click at 0.75	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+plain-blocks.md / double click at 0.25	#fnv1a64:af8592458d70b8ad len:182
+plain-blocks.md / triple click at 0.25	#fnv1a64:af8592458d70b8ad len:182
+plain-blocks.md / double click at 0.5	#fnv1a64:f8ceeeb14efa08a7 len:178
+plain-blocks.md / triple click at 0.5	#fnv1a64:f8ceeeb14efa08a7 len:178
+plain-blocks.md / double click at 0.75	#fnv1a64:8d829263d07c0e78 len:178
+plain-blocks.md / triple click at 0.75	#fnv1a64:e6a9189214275639 len:536
 plain-blocks.md / double click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-blocks.md / triple click at 0.97	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 plain-blocks.md / drag then shift-click	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
-plain-blocks.md / double click then drag	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
+plain-blocks.md / double click then drag	1995 bytes, fnv1a 5b809e6dd6b995f0
 tables.md / drag whole	12876 bytes, fnv1a 656606d05aa70a07
 tables.md / drag top to middle	\"copied=\\\"\\\"\\nselected=\\\"\\\"\\nquads=[]\"
 tables.md / drag middle to three quarters	#fnv1a64:a0bf99209d8f14c8 len:208
