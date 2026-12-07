@@ -305,39 +305,46 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use super::composer_inline::{context_marker, file_marker, marker_of};
-        let mut text = stashed.text;
+        use super::composer_inline::{context_marker, file_href, file_marker, remap};
         // Read back through the same checks as an attached file; a name the composer has already gets a new one, and
         // its chips follow it.
+        let mut renamed = Vec::new(); // (the old marker's file part, the new marker)
         for (name, data) in files {
             let Ok(mut a) = Attachment::new(name, data) else {
                 continue;
             };
             if super::composer_inline::inline_file(&a) {
                 let unique = self.unique_file_name(a.name.clone());
-                text = text.replace(&file_marker(&a.name), &file_marker(&unique));
+                renamed.push((file_href(&a.name), file_marker(&unique)));
                 a.name = unique;
             }
             self.composer.attachments.push(a);
         }
         // A chip picked under a binding (thread, PR, issue, side chat) passes `chip_allowed` again, now. Each gets a
         // new id, its markers with it; a refused one's markers go.
-        let mut left_out = 0;
+        let (mut left_out, mut ids, mut old_entry) = (0, Vec::new(), Vec::new());
         for c in stashed.chips {
             let bound = c.bound.is_some();
-            let old = c.id.map(|id| marker_of(&c.label, id));
             let added = self.add_context(c.kind, c.label.clone().into(), c.text, c.bound, cx);
             let new = added.and_then(|id| self.composer.contexts.iter().find(|c| c.id == id));
             let new = new.map(context_marker).unwrap_or_default();
-            match old {
-                Some(old) => text = text.replace(&old, &new),
+            match c.id {
+                Some(id) => ids.push((id.to_string(), new)),
                 // An entry from before inline chips: its chips go after its text.
-                None if !new.is_empty() => text = format!("{} {new}", text.trim_end()),
+                None if !new.is_empty() => old_entry.push(new),
                 None => {}
             }
             left_out += usize::from(added.is_none() && bound);
         }
-        let text = appended(&self.prompt.read(cx).value(), text.trim_start());
+        let text = remap(&stashed.text, |m| {
+            let map = if m.file { &renamed } else { &ids };
+            map.iter()
+                .find(|(old, _)| old == m.id)
+                .map(|(_, new)| new.clone())
+        });
+        let text = [text.trim().to_owned()].into_iter().chain(old_entry);
+        let text = text.filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+        let text = appended(&self.prompt.read(cx).value(), &text);
         self.set_prompt(text, window, cx);
         if left_out > 0 {
             self.composer.notice = Some(

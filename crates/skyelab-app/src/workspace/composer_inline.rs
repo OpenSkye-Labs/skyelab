@@ -65,7 +65,7 @@ pub(crate) fn file_marker(name: &str) -> String {
 }
 
 /// A file's part of its marker: no `)`, so a marker ends at its first one.
-fn file_href(name: &str) -> String {
+pub(crate) fn file_href(name: &str) -> String {
     clean(name).replace(')', "}")
 }
 
@@ -119,6 +119,20 @@ pub(crate) fn find_markers(text: &str) -> Vec<Found<'_>> {
     out
 }
 
+/// `text` with each chip marker replaced by what `to` gives for it, in one pass (so a new marker is never mapped
+/// again); `None`: its label, so a stale marker can't take a live chip's id.
+pub(crate) fn remap(text: &str, to: impl Fn(&Found) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for m in find_markers(text) {
+        out.push_str(&text[at..m.range.start]);
+        out.push_str(&to(&m).unwrap_or_else(|| clean(m.label)));
+        at = m.range.end;
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
 /// `text` with every chip marker as its label (a stash entry's snippet); with `files`, file markers stay.
 pub(crate) fn unmarked(text: &str, files: bool) -> String {
     let mut out = String::with_capacity(text.len());
@@ -128,7 +142,7 @@ pub(crate) fn unmarked(text: &str, files: bool) -> String {
         .filter(|m| !(files && m.file))
     {
         out.push_str(&text[at..m.range.start]);
-        out.push_str(m.label);
+        out.push_str(&clean(m.label));
         at = m.range.end;
     }
     out.push_str(&text[at..]);
@@ -227,6 +241,29 @@ impl ThreadView {
         cx.notify();
     }
 
+    /// [`Self::note_chip_files`] for the prompt as it is: after a `set_value`, which emits no Change.
+    pub(in crate::workspace) fn renote_chip_files(&mut self, cx: &App) {
+        let text = self.prompt.read(cx).value();
+        self.note_chip_files(&text);
+    }
+
+    /// `set_value` on the prompt, its chips' files noted again (it emits no Change: a chip it clears isn't deleted).
+    pub(in crate::workspace) fn reset_prompt(
+        &mut self,
+        text: impl AsRef<str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.prompt
+            .update(cx, |p, cx| p.set_value(text, window, cx));
+        self.renote_chip_files(cx);
+    }
+
+    /// The prompt with each chip as its name: where the text goes somewhere chips can't (an answer, a schedule).
+    pub(in crate::workspace) fn plain_prompt(&self, cx: &App) -> String {
+        unmarked(&self.prompt.read(cx).value(), false)
+    }
+
     /// Notes which files have a chip in the prompt now, for [`Self::drop_unchipped_files`].
     pub(in crate::workspace) fn note_chip_files(&mut self, text: &str) {
         self.composer.chip_files = (self.composer.attachments.iter())
@@ -273,14 +310,14 @@ impl ThreadView {
                     .find(|a| file_href(&a.name) == m.id)
                 {
                     Some(a) => out.push_str(&clean(&a.name)),
-                    None => out.push_str(m.label),
+                    None => out.push_str(&clean(m.label)),
                 }
             } else if let Some(c) = contexts.iter().find(|c| c.id.to_string() == m.id) {
                 if self.chip_allowed(c.bound.as_ref()) {
-                    out.push_str(m.label);
+                    out.push_str(&clean(m.label));
                 }
             } else {
-                out.push_str(m.label);
+                out.push_str(&clean(m.label));
             }
         }
         out.push_str(&text[at..]);
@@ -456,6 +493,22 @@ mod tests {
         assert!(
             find_markers("[a\n](skyelab-context:1) [b](skyelab-context:\n)").is_empty(),
             "one line each"
+        );
+    }
+
+    #[test]
+    fn a_remap_is_one_pass_and_drops_stale_ids() {
+        // Restored after a restart: old 2 takes new 3, old 3 takes 4. Mapped one by one, the second would rewrite both.
+        let text = "[T](skyelab-context:2) [T](skyelab-context:3) [S](skyelab-context:9)";
+        let new = |id: &str| match id {
+            "2" => Some(marker_of("T", 3)),
+            "3" => Some(marker_of("T", 4)),
+            _ => None,
+        };
+        let out = remap(text, |m| new(m.id));
+        assert_eq!(
+            out, "[T](skyelab-context:3) [T](skyelab-context:4) S",
+            "a stale one is its label"
         );
     }
 

@@ -245,3 +245,30 @@ fn a_dropped_file_joins_a_prompt_that_holds_a_context_chip(cx: &mut gpui::TestAp
     );
     assert_eq!(tokens.len(), 2);
 }
+
+#[gpui::test]
+fn a_prompt_cleared_by_the_program_keeps_its_files(cx: &mut gpui::TestAppContext) {
+    let (_home, dir, _config, view, cx) = view_with(cx, None);
+    let file = dir.join("todo.md");
+    std::fs::write(&file, "other notes").expect("file");
+    view.update_in(cx, |t, window, cx| {
+        t.attach_paths(vec![file.clone()], window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |t, cx| t.plain_prompt(cx)),
+        "todo.md ",
+        "an answer reads the chip's name"
+    );
+    // `/side` and a docked question's next step clear the prompt without a Change, then restore the draft.
+    view.update_in(cx, |t, window, cx| {
+        t.prompt.update(cx, |p, cx| p.set_value("", window, cx));
+        t.restore_draft(window, cx);
+    });
+    type_text(&view, "x", cx);
+    assert_eq!(
+        files(&view, cx),
+        ["todo.md"],
+        "STALE_CHIP_FILES: a cleared chip isn't a deleted one"
+    );
+}

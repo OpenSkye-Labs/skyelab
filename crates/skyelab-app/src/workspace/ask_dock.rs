@@ -124,7 +124,7 @@ impl ThreadView {
         if self.composer.dock_sent.as_deref() == Some(id.as_str()) && self.error.is_none() {
             return;
         }
-        let text = self.prompt.read(cx).value().to_string();
+        let text = self.plain_prompt(cx);
         question_drafts::type_answer(&self.items, &mut self.drafts, &id, step, &text);
         if !self.step_answered(&id, step) {
             self.composer.notice = Some("Pick an option, or type your answer.".into());
@@ -138,8 +138,7 @@ impl ThreadView {
                 .get(&id)
                 .and_then(|d| d.typed.get(step + 1).cloned())
                 .unwrap_or_default();
-            self.prompt
-                .update(cx, |p, cx| p.set_value(next, window, cx));
+            self.reset_prompt(next, window, cx);
             cx.notify();
         } else {
             // The composer keeps the answer until the question is gone (`sync_dock_placeholder`), so a refused send
@@ -182,7 +181,7 @@ impl ThreadView {
         if !q.multi && step + 1 < n {
             question_drafts::type_answer(&self.items, &mut self.drafts, &a.id, step, "");
             question_drafts::set_step(&self.items, &mut self.drafts, &a.id, step + 1);
-            self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
+            self.reset_prompt("", window, cx);
             self.composer.dock_advanced = Some(std::time::Instant::now());
         }
         cx.notify();
