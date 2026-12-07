@@ -26,7 +26,8 @@ actions!(
         SendAlternate,
         SendQueuedNow,
         EditQueued,
-        AttachFiles
+        AttachFiles,
+        PasteInline
     ]
 );
 
@@ -110,8 +111,7 @@ pub(crate) struct Composer {
     pub reported_pick: Option<Option<String>>,
     /// The account's own default model, from its config dir.
     pub account_model: Option<String>,
-    /// The model this account's agent last reported on its default (no pick) in this session, from any thread: a
-    /// new thread's chip names it before its own first run.
+    /// The model this account's agent last reported on its default this session: a new thread's chip shows it.
     pub last_default: Option<String>,
     pub footer: Footer,
     /// The footer read in flight: a newer one drops it, so an older read never lands last.

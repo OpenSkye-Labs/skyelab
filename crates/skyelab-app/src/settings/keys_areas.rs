@@ -54,6 +54,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "SendQueuedNow",
             "EditQueued",
             "AttachFiles",
+            "PasteInline",
             "StashPrompt",
             "HistoryUp",
             "HistoryDown",

@@ -103,8 +103,7 @@ impl ThreadView {
                                     .child("/"),
                             )
                     }))
-                    // T3's breadcrumb: the title shrinks far faster than the folder, so it truncates first, down to 40 px;
-                    // then a fork's source link gives way, then the folder.
+                    // T3's breadcrumb: the title truncates first (to 40 px), then a fork's source link, then the folder.
                     .child(
                         div()
                             .debug_selector(|| "thread-header-title".into())
@@ -396,6 +395,7 @@ impl Render for ThreadView {
             .on_action(cx.listener(Self::send_prompt))
             .on_action(cx.listener(Self::send_queued_key))
             .on_action(cx.listener(Self::attach_files))
+            .on_action(cx.listener(Self::paste_inline))
             .on_action(cx.listener(Self::stash_prompt))
             .on_action(cx.listener(Self::toggle_dictation))
             .on_action(cx.listener(Self::cancel_dictation))

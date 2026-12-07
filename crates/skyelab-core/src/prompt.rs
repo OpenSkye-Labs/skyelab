@@ -1,16 +1,14 @@
 //! Composer text rules: when a paste is long enough to become a file, what that file is called, and the most a
 //! prompt can carry (T3's limits: `packages/client-runtime/src/textPaste.ts`, `contracts/src/chatAttachment.ts`).
 
-/// A paste this many bytes or more becomes an attachment instead of prompt text.
-pub const LONG_PASTE_BYTES: usize = 8 * 1024;
-/// A paste of this many lines or more becomes an attachment too, however short its lines.
-pub const LONG_PASTE_LINES: usize = 200;
+/// A paste this many bytes or more becomes an attachment instead of prompt text (T3: 32 KiB).
+pub const LONG_PASTE_BYTES: usize = 32 * 1024;
 /// The most characters one prompt can send.
 pub const MAX_PROMPT_CHARS: usize = 120_000;
 
 /// Whether pasted `text` should be attached as a file rather than typed into the prompt.
 pub fn is_long_paste(text: &str) -> bool {
-    text.len() >= LONG_PASTE_BYTES || text.lines().count() >= LONG_PASTE_LINES
+    text.len() >= LONG_PASTE_BYTES
 }
 
 /// `pasted-text.txt`, else the first free `pasted-text-N.txt` among `taken` (compared case-insensitively).
@@ -57,12 +55,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn long_paste_by_bytes_or_lines() {
+    fn long_paste_at_32_kib() {
+        assert_eq!(LONG_PASTE_BYTES, 32 * 1024);
         assert!(!is_long_paste("short"));
         assert!(!is_long_paste(&"x".repeat(LONG_PASTE_BYTES - 1)));
         assert!(is_long_paste(&"x".repeat(LONG_PASTE_BYTES)));
-        assert!(!is_long_paste(&"a\n".repeat(LONG_PASTE_LINES - 1)));
-        assert!(is_long_paste(&"a\n".repeat(LONG_PASTE_LINES)));
+        // Many short lines under 32 KiB stay text (the old 200-line rule is gone, as in T3).
+        assert!(!is_long_paste(&"a\n".repeat(1_000)));
     }
 
     #[test]

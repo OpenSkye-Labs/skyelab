@@ -1,13 +1,22 @@
 //! Which attachments and model picks each provider's agent can take.
 
-use skyelab_agent::{Attachment, AttachmentKind, CLAUDE_MODELS};
+use skyelab_agent::{Attachment, AttachmentKind, CLAUDE_MAX_IMAGE_BYTES, CLAUDE_MODELS};
 use skyelab_core::{Account, Provider};
 
-/// Why `account`'s agent can't take these files, if it can't: Codex and Antigravity read images and text, not PDFs;
-/// Cursor CLI reads text attachments only.
+/// Why `account`'s agent can't take these files, if it can't: Claude's API takes images up to 5 MB; Codex and
+/// Antigravity read images and text, not PDFs; Cursor CLI reads text attachments only.
 pub(in crate::workspace) fn unfit(account: &Account, attachments: &[Attachment]) -> Option<String> {
     match account.provider {
-        Provider::Claude => None,
+        Provider::Claude => {
+            let big = attachments.iter().find(|a| {
+                matches!(a.kind, AttachmentKind::Image(_)) && a.data.len() > CLAUDE_MAX_IMAGE_BYTES
+            })?;
+            Some(format!(
+                "Claude takes images up to {} MB ({}). Remove it, or attach a smaller image.",
+                CLAUDE_MAX_IMAGE_BYTES >> 20,
+                big.name
+            ))
+        }
         Provider::Codex | Provider::Antigravity => {
             let pdf = attachments.iter().find(|a| a.kind == AttachmentKind::Pdf)?;
             Some(format!(
