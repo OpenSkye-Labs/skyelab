@@ -46,8 +46,9 @@ impl ThreadView {
         .detach();
     }
 
-    /// Reads each file off the UI thread and adds it, or says why not. Over the cap, nothing is read. A folder is
-    /// never read: its path goes into the prompt as a mention (T3's folder drop), for the agent to read in place.
+    /// Reads each file off the UI thread and adds it, or says why not. Past the caps, nothing more is read. A folder is
+    /// never read: on a local thread its path goes into the prompt as a mention (T3's folder drop), for the agent to
+    /// read in place; a remote thread refuses it.
     pub(in crate::workspace) fn attach_paths(
         &mut self,
         paths: Vec<PathBuf>,
@@ -57,22 +58,34 @@ impl ThreadView {
         if self.read_only {
             return; // a drop on a thread that can't send
         }
-        let room = MAX_ATTACHMENTS.saturating_sub(self.composer.attachments.len());
+        let (max_files, max_bytes) = self.attachment_caps();
+        let held = &self.composer.attachments;
+        let mut room = max_files.saturating_sub(held.len());
+        let mut budget = max_bytes.saturating_sub(held.iter().map(|a| a.data.len()).sum());
         let task = cx.background_spawn(async move {
             let mut out = Vec::new();
-            let mut files = 0;
+            let mut full = None;
             for path in paths {
                 if path.is_dir() {
                     out.push(Dropped::Folder(path));
-                } else if files < room {
-                    files += 1;
-                    out.push(Dropped::File(read_attachment(&path)));
-                } else if files == room {
-                    files += 1; // said once
-                    let why = format!("a message can carry up to {MAX_ATTACHMENTS} files");
-                    out.push(Dropped::File(Err(why)));
+                } else if full.is_none() && room == 0 {
+                    full = Some(format!("a message can carry up to {max_files} files"));
+                } else if full.is_none() {
+                    room -= 1;
+                    let read = read_attachment(&path);
+                    let len = read.as_ref().map_or(0, |a| a.data.len());
+                    if len > budget {
+                        full = Some(format!(
+                            "a message can carry up to {} MB of files",
+                            max_bytes >> 20
+                        ));
+                    } else {
+                        budget -= len;
+                        out.push(Dropped::File(read));
+                    }
                 }
             }
+            out.extend(full.map(|why| Dropped::File(Err(why))));
             out
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -194,16 +207,14 @@ impl ThreadView {
 
     /// Adds a read file, checked again here: reads finish in any order, and the account may not take its kind.
     fn add_attachment(&mut self, a: Attachment, cx: &mut Context<Self>) {
+        let (max_files, max_bytes) = self.attachment_caps();
         let held = &self.composer.attachments;
-        if held.len() >= MAX_ATTACHMENTS {
-            let why = format!("a message can carry up to {MAX_ATTACHMENTS} files");
+        if held.len() >= max_files {
+            let why = format!("a message can carry up to {max_files} files");
             return self.attach_failed(why, cx);
         }
-        if held.iter().map(|h| h.data.len()).sum::<usize>() + a.data.len() > MAX_TOTAL_BYTES {
-            let why = format!(
-                "a message can carry up to {} MB of files",
-                MAX_TOTAL_BYTES >> 20
-            );
+        if held.iter().map(|h| h.data.len()).sum::<usize>() + a.data.len() > max_bytes {
+            let why = format!("a message can carry up to {} MB of files", max_bytes >> 20);
             return self.attach_failed(why, cx);
         }
         let unfit = self
@@ -212,6 +223,17 @@ impl ThreadView {
         match unfit {
             Some(why) => self.attach_failed(why, cx),
             None => self.composer.attachments.push(a),
+        }
+    }
+
+    /// The most files and bytes one message may carry: T3's limits here, the wire's on a thread on another machine.
+    fn attachment_caps(&self) -> (usize, usize) {
+        match self.remote {
+            Some(_) => (
+                skyelab_protocol::MAX_WIRE_ATTACHMENTS,
+                skyelab_protocol::MAX_WIRE_ATTACHMENT_BYTES,
+            ),
+            None => (MAX_ATTACHMENTS, MAX_TOTAL_BYTES),
         }
     }
 
@@ -250,8 +272,8 @@ impl ThreadView {
         cx.notify();
     }
 
-    /// Cmd/Ctrl+Shift+V: the clipboard's text goes into the prompt whole, however long (T3's inline paste). With no
-    /// text on the clipboard it pastes as usual.
+    /// The inline paste (T3's): the clipboard's text goes into the prompt whole instead of becoming a file, unless no
+    /// prompt that long could be sent. With no text on the clipboard it pastes as usual.
     pub(in crate::workspace) fn paste_inline(
         &mut self,
         _: &PasteInline,

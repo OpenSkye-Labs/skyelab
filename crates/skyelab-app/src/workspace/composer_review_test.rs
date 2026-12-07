@@ -249,7 +249,8 @@ fn codex_takes_no_pdf_and_defaults_stay_with_their_provider() {
 /// #324: an image may be 10 MiB, but Claude's API takes 5 MB, so a Claude account refuses a bigger one up front.
 #[test]
 fn claude_refuses_an_image_over_its_5_mb_cap() {
-    let root = Path::new("/tmp");
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
     let gif = |len: usize| {
         let mut d = b"GIF89a".to_vec();
         d.resize(len, 0);

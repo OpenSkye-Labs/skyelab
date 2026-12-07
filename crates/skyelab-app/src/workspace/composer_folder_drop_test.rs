@@ -37,3 +37,36 @@ fn a_folder_outside_the_project_goes_in_by_its_full_path(cx: &mut TestAppContext
     let full = outside.to_string_lossy().replace('\\', "/");
     assert_eq!(prompt, format!("@{full} "));
 }
+
+#[gpui::test]
+fn a_drop_past_80_mib_stops_reading_and_says_why(cx: &mut TestAppContext) {
+    let (one, cx) = super::composer_image_chip_test::composer_with(vec![], cx);
+    let view = one.view.clone();
+    let each = skyelab_agent::CLAUDE_MAX_IMAGE_BYTES; // the most a Claude account takes as a GIF
+    let n = skyelab_agent::MAX_TOTAL_BYTES / each;
+    let mut files: Vec<_> = (0..=n)
+        .map(|i| {
+            let mut gif = b"GIF89a".to_vec();
+            gif.resize(each, 0);
+            let p = one.dir.join(format!("{i}.gif"));
+            std::fs::write(&p, gif).expect("gif");
+            p
+        })
+        .collect();
+    // Past the budget nothing more is read: a read of this one would replace the error with its own.
+    files.push(one.dir.join("missing.txt"));
+    view.update_in(cx, |t, window, cx| t.attach_paths(files, window, cx));
+    for _ in 0..500 {
+        cx.run_until_parked();
+        if view.read_with(cx, |t, _| t.composer.attach_error.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10)); // the reads run on a real thread
+    }
+    let (count, why) = view.read_with(cx, |t, _| {
+        let why = t.composer.attach_error.as_ref().map(|(w, _)| w.to_string());
+        (t.composer.attachments.len(), why)
+    });
+    assert_eq!(count, n, "exactly 80 MiB fits");
+    assert_eq!(why.as_deref(), Some("a message can carry up to 80 MB of files"));
+}

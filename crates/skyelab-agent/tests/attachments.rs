@@ -108,7 +108,7 @@ fn codex_refuses_a_pdf_before_starting() {
 
 // #324: T3's limits. 100 files a message, images up to 10 MiB, other files up to 5 MiB, 80 MiB in all.
 
-/// A GIF of `len` bytes: kind comes from the magic bytes, and GIFs are never re-encoded.
+/// A GIF of `len` bytes, by its magic bytes.
 fn gif(len: usize) -> Vec<u8> {
     let mut d = b"GIF89a".to_vec();
     d.resize(len, 0);

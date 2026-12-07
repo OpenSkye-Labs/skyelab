@@ -1,5 +1,5 @@
 //! Images the agent can't take as they are: a TIFF (what macOS puts on the clipboard for a copied image), or a PNG
-//! or JPEG over Claude's image cap, is decoded and sent as a PNG, halved until it fits.
+//! or JPEG over Claude's image cap (for every provider, so a thread switched to Claude can still send it), is decoded and sent as a PNG, halved until it fits.
 
 use crate::ui::image_limits::{self, Refused};
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
