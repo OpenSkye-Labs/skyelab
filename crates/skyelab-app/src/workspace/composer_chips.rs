@@ -100,6 +100,7 @@ impl ThreadView {
                 let why = crate::workspace::image_viewer::refused_why(refused);
                 tile.role(gpui::accesskit::Role::Image)
                     .aria_label(format!("Image {name}, {}", why.to_lowercase()))
+                    .tooltip(ui::Tooltip::text(format!("{name}: {why}")))
                     .child(
                         div()
                             .size_full()

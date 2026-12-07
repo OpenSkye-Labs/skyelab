@@ -26,8 +26,8 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   the project). Nothing in it is read or sent; the agent reads the folder itself. Only on threads on this machine.
 - **Long pastes become files.** Pasting 32 KB of text or more attaches it as `pasted-text.txt`
   (`pasted-text-2.txt`, … after that) instead of filling the prompt. **Paste as text** under the composer puts the
-  last one back into the prompt, and <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd>) pastes it into the prompt from the
-  start. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
+  last one back into the prompt, and <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd>) pastes what's on the clipboard now
+  straight into the prompt, however long. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
   your text.
 - **Images you sent** show as thumbnails inside your message, in place of their names, also after you quit and
   reopen SkyeLab: they are kept with the thread in SkyeLab's own data folder (readable by your user only) and deleted
