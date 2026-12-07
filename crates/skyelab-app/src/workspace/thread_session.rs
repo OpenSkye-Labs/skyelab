@@ -17,8 +17,8 @@ const WATCH_EXIT: Duration = Duration::from_secs(1);
 const DRAIN: Duration = Duration::from_secs(2);
 
 impl ThreadView {
-    /// Each event is stored before it is shown, so the store keeps stdout's order. An event the store refuses is
-    /// still shown, and held with every later one in the view's queue until a retry saves them (`thread_saves`).
+    /// Each event is stored before it is shown, in stdout's order. One the store refuses still shows, held with every
+    /// later one until a retry saves them (`thread_saves`).
     pub(super) fn run(
         &mut self,
         session: Session,
@@ -266,10 +266,11 @@ impl ThreadView {
                 Err(why) => self.error = Some(why.into()),
             }
         }
-        // Cursor exits after each turn: if prompts were queued while it ran and the session is resumable, resume the next one.
+        // Cursor exits after each turn: resume the session with the next queued prompt.
         if !self.stop_requested
             && self.provider() == Some(skyelab_core::Provider::Cursor)
             && !self.composer.queue.is_empty()
+            && !self.composer.queue.paused
             && self
                 .thread
                 .as_ref()
@@ -364,6 +365,7 @@ impl ThreadView {
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
         let cut = self.turn_running();
+        self.composer.queue.paused |= cut;
         let status = super::teardown::ended_status(cut || self.marked_interrupted());
         // Now, so the stream's `ended` (it may run first) keeps it.
         if let Some(t) = &mut self.thread {

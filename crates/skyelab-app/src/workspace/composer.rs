@@ -11,6 +11,8 @@ mod composer_chips;
 pub(in crate::workspace) use composer_attach::composer_image::sendable;
 #[path = "composer_checkout_menu.rs"]
 mod composer_checkout_menu;
+#[path = "composer_clear.rs"]
+mod composer_clear;
 #[path = "composer_context.rs"]
 pub(crate) mod composer_context;
 #[path = "composer_context_pick.rs"]
@@ -58,11 +60,14 @@ mod composer_popover;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "composer_press_test.rs"]
 mod composer_press_test;
+pub(in crate::workspace) use composer_clear::new_session_pending;
 #[path = "composer_queue.rs"]
 mod composer_queue;
 #[cfg(test)]
 #[path = "composer_queue_test.rs"]
 mod composer_queue_test;
+#[path = "composer_queue_view.rs"]
+mod composer_queue_view;
 #[path = "composer_quote.rs"]
 mod composer_quote;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
@@ -120,7 +125,7 @@ use crate::workspace::*;
 use crate::workspace::{lock, thread};
 pub(in crate::workspace) use composer_keys::bind_keys;
 pub(in crate::workspace) use composer_popover::{hint, popover};
-pub(in crate::workspace) use composer_state::{Composer, SteerPrompt, Submit, shown_prompt, unfit};
+pub(in crate::workspace) use composer_state::{Composer, Submit, shown_prompt, unfit};
 
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -129,6 +134,7 @@ use crate::ui::{Icon, h_flex, v_flex};
 use composer_keys::MENU_CONTEXT;
 use composer_state::AttachFiles;
 use gpui::{AnyElement, Context, ExternalPaths, IntoElement, div, prelude::*, px};
+use skyelab_core::FollowUp;
 use thread::{SendPrompt, ThreadView};
 
 /// Under this card width the control row goes compact (T3 collapses its chips the same way).
@@ -256,6 +262,8 @@ impl ThreadView {
                     .pt_3()
                     .text_size(ui::BODY)
                     .key_context(self.prompt_context(menu.is_some()).as_str())
+                    .on_action(cx.listener(Self::send_alternate))
+                    .on_action(cx.listener(Self::edit_queued_key))
                     // A press on the padding around the prompt focuses it, as T3's composer surface does; a window that
                     // only borrows the prompt hands it over through its own control.
                     .when(owned, |d| {
@@ -408,10 +416,13 @@ impl ThreadView {
                 .tooltip({
                     let key = composer_keys::send_key(cx);
                     if running {
-                        format!(
-                            "Queue for when the agent finishes ({key}). {} sends it now.",
-                            ui::keys("⌘⇧↩")
-                        )
+                        let alt = ui::keys("⌘↩");
+                        match crate::workspace::thread_extras::prefs::get(cx).follow_up {
+                            FollowUp::Queue => {
+                                format!("Queue for after this turn ({key}); {alt} steers")
+                            }
+                            FollowUp::Steer => format!("Send into this turn ({key}); {alt} queues"),
+                        }
                     } else {
                         format!("Send ({key})")
                     }

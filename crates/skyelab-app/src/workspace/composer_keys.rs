@@ -1,6 +1,8 @@
 //! The composer's key bindings: the `@` `/` `$` menu's keys, steer, interrupt, stop, stash and the docked question.
 
-use super::composer_state::{MenuAccept, MenuClose, MenuDown, MenuUp, SteerPrompt};
+use super::composer_state::{
+    EditQueued, MenuAccept, MenuClose, MenuDown, MenuUp, SendAlternate, SendQueuedNow,
+};
 use gpui::{App, KeyBinding};
 
 const INTERRUPT_KEY: &str = if cfg!(target_os = "macos") {
@@ -18,7 +20,14 @@ const STOP_KEY: &str = if cfg!(target_os = "macos") {
 pub(in crate::workspace) const MENU_CONTEXT: &str = "ComposerMenu";
 /// Always set on the prompt's wrapper: the keys only the composer's prompt takes (history).
 pub(in crate::workspace) const PROMPT_CONTEXT: &str = "ComposerPrompt";
-const STEER_KEY: &str = if cfg!(target_os = "macos") {
+/// T3's keys: Cmd/Ctrl-Enter is the opposite follow-up action (the field passes it on to the prompt's wrapper), and
+/// Cmd/Ctrl-Shift-Enter sends the oldest queued message now (also Ctrl-Enter on macOS, which no other key takes).
+const ALTERNATE_KEY: &str = if cfg!(target_os = "macos") {
+    "cmd-enter"
+} else {
+    "ctrl-enter"
+};
+const QUEUED_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-shift-enter"
 } else {
     "ctrl-shift-enter"
@@ -33,7 +42,9 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", MenuAccept, menu),
         KeyBinding::new("tab", MenuAccept, menu),
         KeyBinding::new("escape", MenuClose, menu),
-        KeyBinding::new(STEER_KEY, SteerPrompt, Some(super::thread::CONTEXT)),
+        KeyBinding::new(ALTERNATE_KEY, SendAlternate, Some(PROMPT_CONTEXT)),
+        KeyBinding::new(QUEUED_KEY, SendQueuedNow, Some(super::thread::CONTEXT)),
+        KeyBinding::new("alt-up", EditQueued, Some("ComposerPrompt > SkyeTextInput")),
         // Stop has no button (T3 has none either): the palette and this key.
         KeyBinding::new(
             INTERRUPT_KEY,
@@ -52,6 +63,13 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
             Some(super::thread::CONTEXT),
         ),
     ]);
+    if cfg!(target_os = "macos") {
+        cx.bind_keys([KeyBinding::new(
+            "ctrl-enter",
+            SendQueuedNow,
+            Some(super::thread::CONTEXT),
+        )]);
+    }
     super::composer_draft::bind_keys(cx);
     super::composer_voice::bind_keys(cx);
     super::composer_picker_keys::bind_keys(cx);

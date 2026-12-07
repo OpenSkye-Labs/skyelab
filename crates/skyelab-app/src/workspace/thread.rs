@@ -435,15 +435,6 @@ impl ThreadView {
     ) {
         self.submit(composer::Submit::Send, window, cx);
     }
-
-    pub(super) fn steer_prompt(
-        &mut self,
-        _: &composer::SteerPrompt,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.submit(composer::Submit::Steer, window, cx);
-    }
 }
 
 impl Focusable for ThreadView {

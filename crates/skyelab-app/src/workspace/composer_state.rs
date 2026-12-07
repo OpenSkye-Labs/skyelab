@@ -23,7 +23,9 @@ actions!(
         MenuDown,
         MenuAccept,
         MenuClose,
-        SteerPrompt,
+        SendAlternate,
+        SendQueuedNow,
+        EditQueued,
         AttachFiles
     ]
 );
@@ -56,9 +58,11 @@ pub(crate) struct Footer {
 /// How a send was asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Submit {
-    /// Send (⌘⏎): queues while a turn runs.
+    /// While a turn runs: Settings → Chat's follow-up behavior.
     Send,
-    /// ⌘⇧⏎: into the running turn.
+    /// Its opposite (Cmd/Ctrl-Enter while a turn runs).
+    Alternate,
+    /// Into the running turn.
     Steer,
     /// From another device or an agent: the text alone, sent now.
     External,
@@ -132,7 +136,7 @@ pub(crate) struct Composer {
     pub dock_focused: Option<String>,
     /// The last long paste made into a chip (its name and text), for "Paste as text".
     pub pasted: Option<(String, String)>,
-    /// An interrupt was sent and the turn hasn't ended yet ("Stopping…"); its number, so a late timer can't clear a newer one.
+    /// An interrupt was sent, the turn not ended ("Stopping…"); numbered, so a late timer leaves a newer one alone.
     pub interrupting: Option<u64>,
     /// The last interrupt went unanswered for [`INTERRUPT_WAIT`]: Force stop shows.
     pub stalled: bool,

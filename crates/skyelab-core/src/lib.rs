@@ -46,8 +46,8 @@ pub mod scratch;
 pub mod snooze;
 pub use app_settings::{
     AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DeviceScope, DiffSettings,
-    MotionMode, ScheduledSettings, SendShortcut, SidebarView, TerminalSettings, ThreadSettings,
-    WindowLayout, same_locale,
+    FollowUp, MotionMode, ScheduledSettings, SendShortcut, SidebarView, TerminalSettings,
+    ThreadSettings, WindowLayout, same_locale,
 };
 pub mod visual_replies;
 pub use visual_replies::{HtmlWidth, MAX_HTML_WIDTH, MIN_HTML_WIDTH, VisualReplySettings};

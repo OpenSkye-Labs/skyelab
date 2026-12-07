@@ -1,0 +1,279 @@
+//! The queue above the composer (T3's queued messages): each waiting message with Send now, Edit and Remove; Resume
+//! once a stop paused it; and the keys that send the oldest one now (⌘⇧↩, ⌃↩) or edit the newest (⌥↑).
+
+use super::composer_queue::SendMode;
+use super::composer_state::{EditQueued, SendAlternate, SendQueuedNow, Submit};
+use super::thread::ThreadView;
+use crate::ui;
+use crate::ui::ActiveTheme as _;
+use crate::ui::{Button, Icon, SkyeIcon, h_flex, v_flex};
+use crate::workspace::thread_extras::prefs;
+use gpui::{AnyElement, Context, Focusable as _, SharedString, Window, div, prelude::*};
+
+impl ThreadView {
+    /// Sends queued message `id` now: into the running turn as a steer, or as the next turn when none runs (resuming a
+    /// stopped agent). A command can't go into a turn, so it moves to the front instead.
+    pub(in crate::workspace) fn send_queued_now(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(text) = (self.composer.queue.iter())
+            .find(|q| q.id == id)
+            .map(|q| q.text.clone())
+        else {
+            return;
+        };
+        if !self.turn_running() {
+            // Sent as the composer sends it (its account check, a resume), so the draft has to be out of the way.
+            let draft = !self.prompt.read(cx).value().trim().is_empty()
+                || !self.composer.attachments.is_empty()
+                || !self.composer.contexts.is_empty();
+            if draft {
+                self.composer.notice = Some("Send or clear your draft first.".into());
+                return cx.notify();
+            }
+            if let Some(q) = self.composer.queue.take(id) {
+                self.set_prompt(q.text, window, cx);
+                self.composer.attachments = q.attachments;
+                self.submit(Submit::Send, window, cx);
+            }
+            return cx.notify();
+        }
+        if super::composer_queue::mode(true, true, &text) == SendMode::Queue {
+            self.composer.queue.move_front(id);
+            return cx.notify();
+        }
+        let account = match self.send_account() {
+            Ok(account) => account,
+            Err(why) => return self.end_refused(why, cx),
+        };
+        if account.provider == skyelab_core::Provider::Cursor {
+            self.composer.notice =
+                Some("Cursor can't steer a running turn; it will send when this turn ends.".into());
+            return cx.notify();
+        }
+        if let Some(q) = self.composer.queue.take(id) {
+            self.follow_up(q.text, q.attachments, true, &account, cx);
+        }
+        cx.notify();
+    }
+
+    /// Resume on a paused queue: it drains again, starting with the oldest message now when no turn runs.
+    pub(in crate::workspace) fn resume_queue(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.composer.queue.paused = false;
+        if !self.turn_running()
+            && let Some(id) = self.composer.queue.first()
+        {
+            self.send_queued_now(id, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Edit: the message and its files go back into the composer; a draft there is stashed first, not lost.
+    pub(in crate::workspace) fn edit_queued(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.composer.queue.iter().any(|q| q.id == id) {
+            return;
+        }
+        let draft = !self.prompt.read(cx).value().trim().is_empty()
+            || !self.composer.attachments.is_empty()
+            || !self.composer.contexts.is_empty();
+        if draft {
+            self.stash_prompt(&super::composer_stash::StashPrompt, window, cx);
+        }
+        if let Some(q) = self.composer.queue.take(id) {
+            self.set_prompt(q.text, window, cx);
+            self.composer.attachments.extend(q.attachments);
+            self.focus_prompt(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(in crate::workspace) fn remove_queued(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.composer.queue.take(id);
+        cx.notify();
+    }
+
+    /// Cmd/Ctrl-Enter in the prompt (the field passes it on after its own handling): while a turn runs, the follow-up
+    /// setting's opposite. When the send shortcut needs this key to send the text at all, it is the plain send, and
+    /// Shift adds the opposite (T3's rule). An empty prompt sends the oldest queued message now.
+    pub(in crate::workspace) fn send_alternate(
+        &mut self,
+        _: &SendAlternate,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.card_follows = false;
+        let text = self.prompt.read(cx).value();
+        let empty = text.trim().is_empty() && self.composer.attachments.is_empty();
+        if empty && let Some(id) = self.composer.queue.first() {
+            return self.send_queued_now(id, window, cx);
+        }
+        let plain_enter_sends = prefs::get(cx).send_shortcut.enter_sends(&text);
+        let how = match self.turn_running() && plain_enter_sends {
+            true => Submit::Alternate,
+            false => Submit::Send,
+        };
+        self.submit(how, window, cx);
+    }
+
+    /// ⌘⇧↩ (and ⌃↩ on macOS): the oldest queued message now. In a prompt whose send needs Cmd/Ctrl-Enter, while a
+    /// turn runs, it is the opposite follow-up action instead.
+    pub(in crate::workspace) fn send_queued_key(
+        &mut self,
+        _: &SendQueuedNow,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.prompt.read(cx).value();
+        let typing = self.prompt.read(cx).focus_handle(cx).is_focused(window);
+        if typing
+            && self.turn_running()
+            && !text.trim().is_empty()
+            && !prefs::get(cx).send_shortcut.enter_sends(&text)
+            && window.modifiers().shift
+        {
+            return self.submit(Submit::Alternate, window, cx);
+        }
+        match self.composer.queue.first() {
+            Some(id) => self.send_queued_now(id, window, cx),
+            None => cx.propagate(),
+        }
+    }
+
+    /// ⌥↑ at the start of the prompt: the most recently queued message, to edit.
+    pub(in crate::workspace) fn edit_queued_key(
+        &mut self,
+        _: &EditQueued,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.composer.queue.last() {
+            Some(id) if self.prompt.read(cx).cursor() == 0 => self.edit_queued(id, window, cx),
+            _ => cx.propagate(),
+        }
+    }
+
+    /// Messages waiting for the running turn: dashed, unfilled bubbles (a turn not sent yet), each with Send now, Edit
+    /// and Remove; a paused queue says so, with Resume.
+    pub(in crate::workspace) fn render_queue(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.composer.queue.is_empty() {
+            return None;
+        }
+        let running = self.turn_running();
+        let paused = self.composer.queue.paused;
+        let theme = cx.theme();
+        let meta = || {
+            h_flex()
+                .gap_1()
+                .text_size(ui::META)
+                .text_color(theme.muted_foreground)
+        };
+        let resume = paused.then(|| {
+            meta()
+                .debug_selector(|| "queue-paused".into())
+                .child(Icon::new(SkyeIcon::Square).size_3())
+                .child("Queue paused because you stopped the agent")
+                .child(
+                    Button::new("queue-resume")
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(SkyeIcon::Play))
+                        .label("Resume")
+                        .tooltip("Send the queued messages, oldest first")
+                        .on_click(cx.listener(|this, _, window, cx| this.resume_queue(window, cx))),
+                )
+        });
+        let newest = self.composer.queue.last();
+        let rows = self.composer.queue.iter().map(|q| {
+            let id = q.id;
+            let shown = super::composer_state::shown_prompt(&q.text, &q.attachments);
+            let waits = match (paused, running) {
+                (true, _) => "Paused",
+                (false, true) => "Sends when the agent finishes",
+                (false, false) => "Waiting to send",
+            };
+            let send_tip = match running {
+                true => format!("Send into the current turn now ({})", ui::keys("⌘⇧↩")),
+                false => format!("Send it now ({})", ui::keys("⌘⇧↩")),
+            };
+            let edit_tip = match Some(id) == newest {
+                true => format!("Edit in the composer ({})", ui::keys("⌥↑")),
+                false => "Edit in the composer".to_owned(),
+            };
+            v_flex()
+                .items_end()
+                .gap_1()
+                .max_w(gpui::relative(0.8))
+                .child(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .rounded(ui::RADIUS_XL)
+                        .border_1()
+                        .border_dashed()
+                        .border_color(theme.muted_foreground.opacity(0.4))
+                        .text_size(ui::BODY)
+                        .text_color(theme.muted_foreground)
+                        .line_clamp(3)
+                        .child(shown),
+                )
+                .child(
+                    meta()
+                        .child(Icon::new(SkyeIcon::Clock).size_3())
+                        .child(waits)
+                        .child(
+                            Button::new(SharedString::from(format!("send-queued-{id}")))
+                                .ghost()
+                                .xsmall()
+                                .label("Send now")
+                                .tooltip(send_tip)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.send_queued_now(id, window, cx)
+                                })),
+                        )
+                        .child(
+                            Button::new(SharedString::from(format!("edit-queued-{id}")))
+                                .ghost()
+                                .xsmall()
+                                .label("Edit")
+                                .tooltip(edit_tip)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.edit_queued(id, window, cx)
+                                })),
+                        )
+                        .child(
+                            Button::new(SharedString::from(format!("unqueue-{id}")))
+                                .ghost()
+                                .xsmall()
+                                .icon(Icon::new(SkyeIcon::X))
+                                .accessibility_label("Remove queued message")
+                                .tooltip("Remove from the queue")
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.remove_queued(id, cx)),
+                                ),
+                        ),
+                )
+        });
+        Some(
+            v_flex()
+                .w_full()
+                .items_end()
+                .gap_2()
+                .pb_2()
+                .children(resume)
+                .children(rows)
+                .into_any_element(),
+        )
+    }
+}

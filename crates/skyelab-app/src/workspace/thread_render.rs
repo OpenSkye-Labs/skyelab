@@ -393,7 +393,7 @@ impl Render for ThreadView {
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::tab_prev_into_timeline))
             .on_action(cx.listener(Self::send_prompt))
-            .on_action(cx.listener(Self::steer_prompt))
+            .on_action(cx.listener(Self::send_queued_key))
             .on_action(cx.listener(Self::attach_files))
             .on_action(cx.listener(Self::stash_prompt))
             .on_action(cx.listener(Self::toggle_dictation))

@@ -5,10 +5,9 @@ use super::thread::ThreadView;
 use super::thread::composer::machine_chip;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ui::{Icon, h_flex};
 use gpui::{
     AnyElement, AvailableSpace, Context, Pixels, SharedString, Window, div, prelude::*, px, size,
 };
@@ -47,78 +46,6 @@ fn measure(
 }
 
 impl ThreadView {
-    /// Messages waiting for the running turn: dashed, unfilled bubbles (a turn not sent yet), each with Steer and Remove.
-    pub(in crate::workspace) fn render_queue(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.composer.queue.is_empty() {
-            return None;
-        }
-        let can_steer =
-            self.composer_account().map(|a| a.provider) != Some(skyelab_core::Provider::Cursor);
-        let theme = cx.theme();
-        Some(
-            v_flex()
-                .w_full()
-                .items_end()
-                .gap_2()
-                .pb_2()
-                .children(self.composer.queue.iter().map(|q| {
-                    let id = q.id;
-                    let shown = super::composer_state::shown_prompt(&q.text, &q.attachments);
-                    v_flex()
-                        .items_end()
-                        .gap_1()
-                        .max_w(gpui::relative(0.8))
-                        .child(
-                            div()
-                                .px_3()
-                                .py_2()
-                                .rounded(ui::RADIUS_XL)
-                                .border_1()
-                                .border_dashed()
-                                .border_color(theme.muted_foreground.opacity(0.4))
-                                .text_size(ui::BODY)
-                                .text_color(theme.muted_foreground)
-                                .line_clamp(3)
-                                .child(shown),
-                        )
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .text_size(ui::META)
-                                .text_color(theme.muted_foreground)
-                                .child(Icon::new(SkyeIcon::Clock).size_3())
-                                .child("Sends when the agent finishes")
-                                .when(can_steer, |el| {
-                                    el.child(
-                                        Button::new(SharedString::from(format!("steer-{id}")))
-                                            .ghost()
-                                            .xsmall()
-                                            .label("Steer")
-                                            .tooltip(format!(
-                                                "Send into the current turn now ({})",
-                                                ui::keys("⌘⇧↩")
-                                            ))
-                                            .on_click(cx.listener(move |this, _, window, cx| {
-                                                this.steer_queued(id, window, cx)
-                                            })),
-                                    )
-                                })
-                                .child(
-                                    Button::new(SharedString::from(format!("unqueue-{id}")))
-                                        .ghost()
-                                        .xsmall()
-                                        .icon(Icon::new(SkyeIcon::X))
-                                        .tooltip("Remove from the queue")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.remove_queued(id, cx)
-                                        })),
-                                ),
-                        )
-                }))
-                .into_any_element(),
-        )
-    }
-
     /// The strip under the card, T3's: where it runs (machine, checkout) and the account on the left; the git state and
     /// the permissions on the right.
     pub(in crate::workspace) fn render_footer(

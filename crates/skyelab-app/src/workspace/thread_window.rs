@@ -71,6 +71,10 @@ pub(super) fn prompt_subscription(
             TextInputEvent::PressEnter {
                 secondary: false, ..
             } if this.composer.dictation.active() => {}
+            // Cmd/Ctrl-Enter goes on to the prompt's `SendAlternate` binding, which sends it (`composer_queue_view`).
+            TextInputEvent::PressEnter {
+                secondary: true, ..
+            } => {}
             TextInputEvent::PressEnter { .. } => {
                 this.card_follows = false; // a send or a new line: the user acted
                 if enter_sends(e, prompt, cx) {

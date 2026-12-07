@@ -10,7 +10,7 @@ use crate::workspace::thread_extras::prefs;
 use gpui::{AnyElement, Context, div, prelude::*};
 use skyelab_agent::{CLAUDE_EFFORTS, CLAUDE_MODELS, Mode};
 use skyelab_core::thread_defaults::ThreadField;
-use skyelab_core::{DiffSettings, Provider, SendShortcut, ThreadSettings};
+use skyelab_core::{DiffSettings, FollowUp, Provider, SendShortcut, ThreadSettings};
 use std::rc::Rc;
 
 /// The permission modes a new thread may start in, in the composer's order. Unset shows the first: Ask, the default.
@@ -254,13 +254,23 @@ impl Settings {
                 })),
             cx,
         )];
-        let composer = [setting(
-            true,
-            "Send shortcut",
-            "Choose when Enter sends a prompt or inserts a new line. Shift+Enter always inserts one.",
-            self.send_shortcut_choice(t.send_shortcut, cx),
-            cx,
-        )];
+        let composer = [
+            setting(
+                true,
+                "Send shortcut",
+                "Choose when Enter sends a prompt or inserts a new line. Shift+Enter always inserts one.",
+                self.send_shortcut_choice(t.send_shortcut, cx),
+                cx,
+            ),
+            setting(
+                true,
+                "Follow-up behavior",
+                "What a message sent while the agent works does: queue it for after the turn, or steer the turn with it. \
+             Cmd/Ctrl+Enter does the other.",
+                self.follow_up_choice(t.follow_up, cx),
+                cx,
+            ),
+        ];
         v_flex()
             .gap_8()
             .child(section(
@@ -328,6 +338,28 @@ impl Settings {
         });
         let shown = ("Send shortcut", label);
         self.dropdown("chat-send-shortcut", shown, key(now), options, pick, cx)
+    }
+
+    /// Settings → Chat's follow-up behavior menu (T3's Queue or Steer).
+    fn follow_up_choice(&self, now: FollowUp, cx: &Context<Self>) -> AnyElement {
+        let choices = [(FollowUp::Queue, "Queue"), (FollowUp::Steer, "Steer")];
+        let key = |v: FollowUp| Some(format!("{v:?}"));
+        let label = choices
+            .iter()
+            .find(|(v, _)| *v == now)
+            .map_or("", |(_, l)| l);
+        let options = choices
+            .iter()
+            .map(|(v, l)| (key(*v), (*l).to_owned()))
+            .collect();
+        let pick: super::project_scope::Pick = Rc::new(move |this, picked, cx| {
+            if let Some((v, _)) = choices.iter().find(|(v, _)| key(*v) == picked) {
+                let v = *v;
+                this.set_threads(move |t| t.follow_up = v, cx);
+            }
+        });
+        let shown = ("Follow-up behavior", label.to_owned());
+        self.dropdown("chat-follow-up", shown, key(now), options, pick, cx)
     }
 
     pub(super) fn render_diffs(&self, cx: &mut Context<Self>) -> AnyElement {

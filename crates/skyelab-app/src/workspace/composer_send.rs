@@ -30,6 +30,7 @@ impl ThreadView {
     /// An interrupt was sent (the composer's Interrupt, ⌘. or the palette): "Stopping…" shows until the turn ends, or
     /// for [`INTERRUPT_WAIT`], after which Interrupt works again and Force stop shows.
     pub(in crate::workspace) fn interrupt_pending(&mut self, cx: &mut Context<Self>) {
+        self.composer.queue.paused = true; // the user stopped the turn: what's queued waits for Resume (T3's)
         let n = self.composer.interrupting.map_or(1, |n| n + 1);
         self.composer.interrupting = Some(n);
         cx.spawn(async move |this, cx| {
@@ -56,7 +57,8 @@ impl ThreadView {
         if self.turn_running() || self.session.is_none() {
             return;
         }
-        if self.composer.queue.is_empty() {
+        // A stopped turn paused the queue; Resume or the next send drains it again.
+        if self.composer.queue.is_empty() || self.composer.queue.paused {
             return;
         }
         let account = match self.send_account() {
@@ -66,6 +68,18 @@ impl ThreadView {
         // Cursor runs one turn per process; `ended()` drains queued prompts by resuming cleanly.
         if account.provider == skyelab_core::Provider::Cursor {
             return;
+        }
+        // A queued `/clear` ends this session; what waits behind it goes to the next one, on Resume.
+        if self
+            .composer
+            .queue
+            .iter()
+            .next()
+            .is_some_and(|q| q.text == "/clear")
+        {
+            self.composer.queue.pop();
+            self.composer.queue.paused = true;
+            return self.clear_session(cx);
         }
         if let Some(next) = self.composer.queue.pop()
             && !self.follow_up(
@@ -88,71 +102,22 @@ impl ThreadView {
         self.session.is_some() && self.turns.load(std::sync::atomic::Ordering::SeqCst) > 0
     }
 
-    /// What a send of `text` does now.
-    pub(in crate::workspace) fn send_mode(&self, how: Submit, text: &str) -> SendMode {
-        match how {
-            Submit::External => SendMode::Now,
-            _ => composer_queue::mode(self.turn_running(), how == Submit::Steer, text),
-        }
-    }
-
-    /// Sends queued message `id` into the running turn now; with no turn running, sends it as a new one. With no agent
-    /// at all (it ended), the message goes back into an empty composer, where Send resumes the session.
-    pub(in crate::workspace) fn steer_queued(
-        &mut self,
-        id: u64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.session.is_none() {
-            let draft = !self.prompt.read(cx).value().trim().is_empty()
-                || !self.composer.attachments.is_empty();
-            if draft {
-                self.composer.notice =
-                    Some("Send or clear your draft first; the agent isn't running.".into());
-            } else if let Some(q) = self.composer.queue.take(id) {
-                self.set_prompt(q.text.clone(), window, cx);
-                self.composer.attachments = q.attachments;
-            }
-            cx.notify();
-            return;
-        }
-        let account = match self.send_account() {
-            Ok(account) => account,
-            Err(why) => return self.end_refused(why, cx),
+    /// What a send of `text` does now: Settings → Chat's follow-up behavior, or its opposite for `Alternate`.
+    pub(in crate::workspace) fn send_mode(
+        &self,
+        how: Submit,
+        text: &str,
+        cx: &gpui::App,
+    ) -> SendMode {
+        let steers = crate::workspace::thread_extras::prefs::get(cx).follow_up
+            == skyelab_core::FollowUp::Steer;
+        let steer = match how {
+            Submit::External => return SendMode::Now,
+            Submit::Steer => true,
+            Submit::Send => steers,
+            Submit::Alternate => !steers,
         };
-        if account.provider == skyelab_core::Provider::Cursor {
-            self.composer.notice =
-                Some("Cursor can't steer a running turn; it will send when this turn ends.".into());
-            cx.notify();
-            return;
-        }
-        let Some(text) = self
-            .composer
-            .queue
-            .iter()
-            .find(|q| q.id == id)
-            .map(|q| q.text.clone())
-        else {
-            return;
-        };
-        let mode = composer_queue::mode(self.turn_running(), true, &text);
-        if mode == SendMode::Queue {
-            self.composer.notice = Some(
-                "A command waits for the turn to end; steering it would replace the task.".into(),
-            );
-            cx.notify();
-            return;
-        }
-        if let Some(q) = self.composer.queue.take(id) {
-            self.follow_up(q.text, q.attachments, mode == SendMode::Steer, &account, cx);
-        }
-        cx.notify();
-    }
-
-    pub(in crate::workspace) fn remove_queued(&mut self, id: u64, cx: &mut Context<Self>) {
-        self.composer.queue.take(id);
-        cx.notify();
+        composer_queue::mode(self.turn_running(), steer, text)
     }
 
     /// Puts a message the agent refused back into the composer, once it is empty (the user may be typing anew).
@@ -272,6 +237,10 @@ impl ThreadView {
             return;
         }
         self.composer.menu = None;
+        // A send that starts the next turn takes the paused queue's place, which drains after it (T3's Resume).
+        if !self.turn_running() {
+            self.composer.queue.paused = false;
+        }
         if !external {
             self.own_list().scroll_to_end(); // your own send brings the end back into view, and follows it again
         }
@@ -333,7 +302,7 @@ impl ThreadView {
                 }
                 return self.queue_prompt(text, window, cx);
             }
-            let mode = self.send_mode(how, &text);
+            let mode = self.send_mode(how, &text, cx);
             let contexts = self.composer.contexts.clone();
             let text = self.take_contexts(text, external);
             if mode == SendMode::Queue {
@@ -370,7 +339,8 @@ impl ThreadView {
 
 impl ThreadView {
     /// Runs `text` when it is one of SkyeLab's own commands with no argument: `/model` opens the model picker,
-    /// `/plan` and `/default` switch the permission mode (T3's slash commands). False for anything else.
+    /// `/plan` and `/default` switch the permission mode, `/clear` starts a new session (T3's slash commands). False
+    /// for anything else.
     pub(in crate::workspace) fn local_command(
         &mut self,
         text: &str,
@@ -385,6 +355,8 @@ impl ThreadView {
             }
             "/plan" => self.set_mode(skyelab_agent::Mode::Plan, cx),
             "/default" => self.set_mode(skyelab_agent::Mode::Default, cx),
+            // While a turn runs it waits in the queue, as T3's commands do (`after_turn` runs it).
+            "/clear" if !self.turn_running() => self.clear_session(cx),
             _ => return false,
         }
         true
