@@ -20,7 +20,10 @@ fn a_dropped_folder_adds_its_path_and_attaches_nothing(cx: &mut TestAppContext) 
         (names, t.prompt.read(cx).value().to_string())
     });
     assert_eq!(names, ["notes.md"], "FOLDER_ATTACHED: only the file is attached");
-    assert_eq!(prompt, "@assets ", "NO_PATH: the folder's path goes into the prompt");
+    assert_eq!(
+        prompt, "@assets [notes.md](skyelab-file:notes.md) ",
+        "NO_PATH: the folder's path goes into the prompt, the file as its chip"
+    );
     let err = view.read_with(cx, |t, _| t.composer.attach_error.is_some());
     assert!(!err, "a folder is not an attach error");
 }

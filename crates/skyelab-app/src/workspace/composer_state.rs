@@ -74,10 +74,12 @@ pub(crate) struct Composer {
     pub external_attachments: Vec<Attachment>,
     /// The image chips' thumbnails, decoded once through the shared gate (`composer_attach.rs`).
     pub thumbs: super::composer_chips::Thumbs,
-    /// Terminal output added with "Add to prompt", sent after the text.
+    /// Context chips, inline in the prompt (`composer_inline.rs`).
     pub contexts: Vec<super::composer_context::ContextChip>,
-    /// The next excerpt chip's id: never reused, so no chip inherits another's element state.
-    pub next_context: u64,
+    /// Files with a chip in the prompt at the last sync.
+    pub chip_files: Vec<String>,
+    /// The file whose chip was clicked: its text shows.
+    pub open_file: Option<String>,
     /// Comments on the Changes tab's diff, until they are sent here as a chip.
     pub review: crate::workspace::diff_comments::DiffComments,
     pub queue: Queue,
@@ -247,6 +249,7 @@ impl ThreadView {
 
     /// The prompt changed: open, narrow or close the menu its cursor's word asks for.
     pub(in crate::workspace) fn prompt_changed(&mut self, cx: &mut Context<Self>) {
+        self.drop_unchipped_files(cx);
         self.sync_chips(cx);
         let (text, cursor, chips) = {
             let p = self.prompt.read(cx);

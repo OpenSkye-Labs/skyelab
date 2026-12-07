@@ -126,15 +126,15 @@ impl Workspace {
         let Some(new) = new.filter(|v| picked(v.read(cx), cx)) else {
             // The machine or project went away meanwhile: what was typed stays where it was.
             old.update(cx, |v, cx| {
-                v.set_prompt(text, window, cx);
                 (v.composer.attachments, v.composer.contexts) = files;
+                v.set_prompt(text, window, cx); // after its chips, so their markers draw as chips
             });
             return;
         };
         new.update(cx, |v, cx| {
-            v.set_prompt(text, window, cx);
             v.composer.attachments.extend(files.0);
             v.composer.contexts.extend(files.1);
+            v.set_prompt(text, window, cx); // after its chips, so their markers draw as chips
         });
         // The old draft goes: a remote one from its machine's tabs, a local one as a closed tab.
         if old.read(cx).remote.is_some() {

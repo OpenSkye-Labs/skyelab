@@ -165,7 +165,7 @@ pub use tab_list::TabList;
 pub use text_field::TextField;
 pub use text_input::{TextInput, TextInputEvent};
 pub use text_input_mouse::on_field_menu;
-pub use text_tokens::{TextContent, Token, TokenContext};
+pub use text_tokens::{TextContent, Token, TokenContext, TokenSpan};
 pub use toggle::{Checkbox, Switch};
 pub use tooltip::Tooltip;
 pub use tree_item::tree_item;

@@ -174,8 +174,8 @@ impl Workspace {
         let (first, rest) = compare.models.split_first().expect("checked: two or more");
         let (text, attachments) = view.update(cx, |v, cx| {
             let raw = v.prompt.read(cx).value().trim().to_string();
-            let attachments = v.take_attachments(false);
-            (v.take_contexts(raw, false), attachments)
+            let text = v.take_contexts(raw, false); // before the files: their chips read as their names
+            (text, v.take_attachments(false))
         });
         let base = view.read(cx).branch_picker.read(cx).base.clone();
         // Resolved once, by the first column to make its worktree, so a branch that moves meanwhile can't split them.

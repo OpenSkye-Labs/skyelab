@@ -166,8 +166,10 @@ impl ThreadView {
                     .filter_map(|(name, data)| Attachment::new(name, data).ok())
                     .collect();
                 this.composer.extras.saved_files = this.file_marks();
-                this.composer.extras.saved_text = draft.text.clone();
-                this.set_prompt(draft.text, window, cx);
+                // Context chips aren't saved with a draft: theirs come back as their labels.
+                let text = super::composer_inline::unmarked(&draft.text, true);
+                this.composer.extras.saved_text = text.clone();
+                this.set_prompt(text, window, cx);
                 cx.notify();
             });
         })

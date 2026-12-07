@@ -1,17 +1,17 @@
 //! Context added to the prompt (T3's context chips): terminal output ("Add to prompt"), another thread's gist or a
 //! linked pull request (the `#` menu, `composer_context_pick.rs`), a GitHub issue (`gh_pages.rs`), diff comments
 //! (`changes_comments.rs`), a side chat's answer (`side_chat.rs`) or a quote of a reply (`quote.rs`). Each is a chip
-//! above the prompt that opens to show its text, and is sent after the typed text as a fenced block; a quote goes before
-//! it, as a markdown quote.
+//! inline in the prompt at the caret (`composer_inline.rs`); clicked, it opens its source or shows its text above the
+//! prompt. It is sent after the typed text as a fenced block, its label in its place; a quote goes before the text,
+//! as a markdown quote.
 
 use super::thread::ThreadView;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::{Icon, h_flex, v_flex};
-use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
+use crate::ui::v_flex;
+use gpui::{AnyElement, App, Context, Hsla, SharedString, div, prelude::*, px};
 use skyelab_core::terminal_context;
 
 /// The most excerpts one message carries; a new one past it replaces the oldest.
@@ -43,7 +43,7 @@ pub(crate) struct ContextChip {
     pub label: SharedString,
     /// Already capped ([`terminal_context::clip`], `thread_summary`, `pr_summary`).
     pub text: String,
-    /// The chip shows the text.
+    /// Its text shows above the prompt (a click on the chip).
     pub open: bool,
     /// A thread or PR chip: the account it was picked under and the folder that bound it, checked again on send.
     pub bound: Option<(String, std::path::PathBuf)>,
@@ -51,8 +51,37 @@ pub(crate) struct ContextChip {
     pub thread: Option<i64>,
 }
 
+impl ChipKind {
+    /// What a screen reader calls a chip of this kind.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            ChipKind::Terminal => "Terminal",
+            ChipKind::Thread => "Thread",
+            ChipKind::PullRequest => "Pull request",
+            ChipKind::Review => "Review",
+            ChipKind::SideChat => "Side chat",
+            ChipKind::Issue => "Issue",
+            ChipKind::Quote => "Quote",
+        }
+    }
+
+    /// The chip's icon and ink.
+    pub(crate) fn icon(self, cx: &App) -> (SkyeIcon, Hsla) {
+        let theme = cx.theme();
+        match self {
+            ChipKind::Terminal => (SkyeIcon::Terminal, ui::ink(theme, theme.success)),
+            ChipKind::Thread => (SkyeIcon::Bot, ui::ink(theme, theme.info)),
+            ChipKind::PullRequest => (SkyeIcon::GitPullRequest, ui::ink(theme, theme.primary)),
+            ChipKind::Review => (SkyeIcon::MessageCircle, ui::ink(theme, theme.primary)),
+            ChipKind::SideChat => (SkyeIcon::MessagesSquare, ui::ink(theme, theme.info)),
+            ChipKind::Issue => (SkyeIcon::CircleDot, ui::ink(theme, theme.success)),
+            ChipKind::Quote => (SkyeIcon::Quote, theme.muted_foreground),
+        }
+    }
+}
+
 impl ContextChip {
-    fn chip_label(&self) -> String {
+    pub(crate) fn chip_label(&self) -> String {
         match (self.kind, self.text.lines().count()) {
             (ChipKind::Terminal, 1) => format!("{} · 1 line", self.label),
             (ChipKind::Terminal, n) => format!("{} · {n} lines", self.label),
@@ -95,7 +124,7 @@ impl ThreadView {
         self.push_context(ChipKind::Terminal, label, text, None, cx);
     }
 
-    /// Adds a chip with already capped `text`, replacing the oldest past [`MAX_CONTEXTS`]. False when refused.
+    /// Adds a chip with already capped `text` at the prompt's caret. False when refused.
     pub(crate) fn push_context(
         &mut self,
         kind: ChipKind,
@@ -104,16 +133,42 @@ impl ThreadView {
         bound: Option<(String, std::path::PathBuf)>,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.read_only || !self.chip_allowed(bound.as_ref()) {
+        let Some(id) = self.add_context(kind, label, text, bound, cx) else {
             return false;
+        };
+        let chips = &self.composer.contexts;
+        if let Some(c) = chips.iter().find(|c| c.id == id) {
+            self.insert_chip(super::composer_inline::context_marker(c), cx);
         }
-        let id = self.composer.next_context;
-        self.composer.next_context += 1;
-        let contexts = &mut self.composer.contexts;
-        if contexts.len() >= MAX_CONTEXTS {
-            contexts.remove(0);
+        true
+    }
+
+    /// Adds a chip's record only (its marker is the caller's), past [`MAX_CONTEXTS`] dropping a dormant chip first,
+    /// else the oldest with its marker. Its id, or `None` when refused.
+    pub(crate) fn add_context(
+        &mut self,
+        kind: ChipKind,
+        label: SharedString,
+        text: String,
+        bound: Option<(String, std::path::PathBuf)>,
+        cx: &mut Context<Self>,
+    ) -> Option<u64> {
+        if self.read_only || !self.chip_allowed(bound.as_ref()) {
+            return None;
         }
-        contexts.push(ContextChip {
+        if self.composer.contexts.len() >= MAX_CONTEXTS {
+            let prompt = self.prompt.read(cx).value();
+            let contexts = &mut self.composer.contexts;
+            let shown =
+                |c: &ContextChip| prompt.contains(&super::composer_inline::context_marker(c));
+            let at = contexts.iter().position(|c| !shown(c)).unwrap_or(0);
+            let gone = contexts.remove(at);
+            if shown(&gone) {
+                self.remove_chip_text(super::composer_inline::context_marker(&gone), cx);
+            }
+        }
+        let id = super::composer_inline::next_id();
+        self.composer.contexts.push(ContextChip {
             id,
             kind,
             label,
@@ -123,7 +178,7 @@ impl ThreadView {
             thread: None,
         });
         cx.notify();
-        true
+        Some(id)
     }
 
     /// Whether a chip picked under `bound` (account, the referenced thread's folder) may go in this composer now: the
@@ -135,11 +190,16 @@ impl ThreadView {
         })
     }
 
-    /// Drops the thread and PR chips a new binding no longer allows (called when the accounts change).
-    pub(crate) fn drop_unbound_chips(&mut self) {
+    /// Drops the thread and PR chips a new binding no longer allows, and their markers (called when the accounts
+    /// change).
+    pub(crate) fn drop_unbound_chips(&mut self, cx: &mut Context<Self>) {
         let mut contexts = std::mem::take(&mut self.composer.contexts);
-        contexts.retain(|c| self.chip_allowed(c.bound.as_ref()));
-        self.composer.contexts = contexts;
+        let (kept, gone): (Vec<_>, Vec<_>) =
+            (contexts.drain(..)).partition(|c| self.chip_allowed(c.bound.as_ref()));
+        self.composer.contexts = kept;
+        for c in gone {
+            self.remove_chip_text(super::composer_inline::context_marker(&c), cx);
+        }
     }
 
     /// `text` with the composer's excerpts after it, as the agent gets it; the excerpts leave the composer. An
@@ -148,19 +208,23 @@ impl ThreadView {
         let full = self.with_contexts(&text, external);
         if !external {
             self.composer.contexts.clear();
+            self.composer.open_file = None;
         }
         full
     }
 
-    /// [`Self::take_contexts`] without taking them: what would be sent, for the length check.
+    /// [`Self::take_contexts`] without taking them: what would be sent, for the length check. Each chip in `text`
+    /// reads as its label; a chip no longer in it (deleted) is left out.
     pub(in crate::workspace) fn with_contexts(&self, text: &str, external: bool) -> String {
-        if external || self.composer.contexts.is_empty() {
+        if external {
             return text.to_owned();
         }
         // A rebind since the pick: another account's thread never rides along.
-        let contexts: Vec<&ContextChip> = (self.composer.contexts.iter())
+        let contexts: Vec<&ContextChip> = (self.chips_in(text).into_iter())
             .filter(|c| self.chip_allowed(c.bound.as_ref()))
             .collect();
+        let text = self.expand_chips(text);
+        let text = text.trim();
         let (quotes, contexts): (Vec<&ContextChip>, Vec<&ContextChip>) = contexts
             .into_iter()
             .partition(|c| c.kind == ChipKind::Quote);
@@ -182,117 +246,60 @@ impl ThreadView {
         parts.join("\n\n")
     }
 
-    /// The excerpt chips above the prompt; an open one shows its text under the row.
+    /// The text of each chip a click opened, above the prompt.
     pub(in crate::workspace) fn render_contexts(
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let contexts = &self.composer.contexts;
-        if contexts.is_empty() {
+        let theme = cx.theme();
+        let file = (self.composer.open_file.as_ref())
+            .and_then(|n| self.composer.attachments.iter().find(|a| a.name == *n))
+            .map(|a| {
+                let text = match a.kind {
+                    skyelab_agent::AttachmentKind::Text => {
+                        String::from_utf8_lossy(&a.data).into_owned()
+                    }
+                    _ => format!("{} ({} KB)", a.name, a.data.len().div_ceil(1024)),
+                };
+                (SharedString::from(format!("file-{}", a.name)), text)
+            });
+        let open: Vec<_> = (self.composer.contexts.iter())
+            .filter(|c| c.open)
+            .map(|c| {
+                (
+                    SharedString::from(format!("context-{}", c.id)),
+                    c.text.clone(),
+                )
+            })
+            .chain(file)
+            .map(|(id, text)| {
+                div()
+                    .id(id)
+                    .debug_selector(|| "composer-chip-text".into())
+                    .max_h(px(160.))
+                    .overflow_y_scroll()
+                    .a11y_scroll_area()
+                    .p_2()
+                    .rounded(ui::RADIUS)
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .font_family(theme.mono_font_family.clone())
+                    .text_xs()
+                    .whitespace_normal()
+                    .child(terminal_context::clip(&skyelab_core::hidden_text::reveal(
+                        &text,
+                    )))
+            })
+            .collect();
+        if open.is_empty() {
             return None;
         }
-        let cards = cx.try_global::<crate::workspace::panels::ThreadCards>();
-        let cards: Vec<_> = contexts
-            .iter()
-            .map(|c| c.thread.and_then(|t| cards?.0.get(&t).cloned()))
-            .collect();
-        let theme = cx.theme();
-        let chips = contexts.iter().zip(cards).map(|(c, card)| {
-            let id = c.id;
-            let kind = match c.kind {
-                ChipKind::Terminal => "Terminal",
-                ChipKind::Thread => "Thread",
-                ChipKind::PullRequest => "Pull request",
-                ChipKind::Review => "Review",
-                ChipKind::SideChat => "Side chat",
-                ChipKind::Issue => "Issue",
-                ChipKind::Quote => "Quote",
-            };
-            let chip = h_flex()
-                .id(("context-chip", id))
-                .role(gpui::accesskit::Role::Button)
-                .aria_label(format!("{kind} context: {}", c.label))
-                .aria_expanded(c.open)
-                .h(px(28.))
-                .max_w(px(260.))
-                .pl_2()
-                .gap_1()
-                .rounded(ui::RADIUS)
-                .border_1()
-                .border_color(if c.open { theme.ring } else { theme.border })
-                .bg(theme.muted)
-                .text_size(ui::META)
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let contexts = &mut this.composer.contexts;
-                    if let Some(c) = contexts.iter_mut().find(|c| c.id == id) {
-                        c.open = !c.open;
-                    }
-                    cx.notify();
-                }))
-                .child(match c.kind {
-                    ChipKind::Terminal => Icon::new(SkyeIcon::Terminal)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.success)),
-                    ChipKind::Thread => Icon::new(crate::ui::SkyeIcon::Bot)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.info)),
-                    ChipKind::PullRequest => Icon::new(SkyeIcon::GitPullRequest)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.primary)),
-                    ChipKind::Review => Icon::new(SkyeIcon::MessageCircle)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.primary)),
-                    ChipKind::SideChat => Icon::new(SkyeIcon::MessagesSquare)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.info)),
-                    ChipKind::Issue => Icon::new(SkyeIcon::CircleDot)
-                        .size_3()
-                        .text_color(ui::ink(theme, theme.success)),
-                    ChipKind::Quote => Icon::new(SkyeIcon::Quote)
-                        .size_3()
-                        .text_color(theme.muted_foreground),
-                })
-                .child(div().min_w_0().truncate().child(c.chip_label()))
-                .child(
-                    Button::new(("remove-context-chip", id))
-                        .ghost()
-                        .xsmall()
-                        .icon(Icon::new(SkyeIcon::X))
-                        .tooltip("Remove")
-                        .accessibility_label(format!("Remove {}", c.label))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.composer.contexts.retain(|c| c.id != id);
-                            cx.notify();
-                        })),
-                );
-            let key = SharedString::from(format!("context-chip-{id}"));
-            crate::workspace::panels::with_card_at(&key, chip, card, gpui::Anchor::BottomLeft)
-        });
-        let open = contexts.iter().filter(|c| c.open).map(|c| {
-            div()
-                .id(("context-chip-text", c.id))
-                .max_h(px(160.))
-                .overflow_y_scroll()
-                .a11y_scroll_area()
-                .p_2()
-                .rounded(ui::RADIUS)
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.background)
-                .font_family(theme.mono_font_family.clone())
-                .text_xs()
-                .whitespace_normal()
-                .child(c.text.clone())
-        });
         Some(
             v_flex()
                 .gap_1p5()
                 .px_3()
                 .pt_3()
-                .child(h_flex().flex_wrap().gap_1p5().children(chips))
                 .children(open)
                 .into_any_element(),
         )

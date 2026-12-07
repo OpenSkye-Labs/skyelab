@@ -1,5 +1,6 @@
 //! The composer's attachments: images in a tray of thumbnails, decoded once through the shared gate, each opening the
-//! viewer (T3's `ComposerImageThumbnail`), or saying why not when over the limits; other files as chips.
+//! viewer (T3's `ComposerImageThumbnail`), or saying why not when over the limits. Other files are chips inline in the
+//! prompt (`composer_inline.rs`); one without a chip there (given back by the queue or a refused send) shows here.
 
 use super::thread::ThreadView;
 use crate::ui;
@@ -18,8 +19,8 @@ use std::sync::Arc;
 
 impl ThreadView {
     /// The attached files above the prompt: images as a tray of square thumbnails, each with its own × (T3's
-    /// `ComposerAttachmentMediaRow`), then other files as removable chips. A tile opens its image in the viewer, or
-    /// says why it can't.
+    /// `ComposerAttachmentMediaRow`), then other files with no chip in the prompt as removable chips. A tile opens its
+    /// image in the viewer, or says why it can't.
     pub(super) fn render_attachments(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Before the early return: an emptied composer lets go of its images.
         let thumbs = self.composer.thumbs.of(&self.composer.attachments);
@@ -27,12 +28,17 @@ impl ThreadView {
             return None;
         }
         let (mut tiles, mut chips) = (Vec::new(), Vec::new());
+        let prompt = self.prompt.read(cx).value();
         for (ix, (a, thumb)) in self.composer.attachments.iter().zip(thumbs).enumerate() {
             let name = SharedString::from(a.name.clone());
             match thumb {
                 Some(thumb) => tiles.push(self.render_tile(ix, name, thumb, cx)),
+                None if prompt.contains(&super::composer_inline::file_marker(&a.name)) => {}
                 None => chips.push(self.render_chip(ix, name, cx)),
             }
+        }
+        if tiles.is_empty() && chips.is_empty() {
+            return None;
         }
         let row = || h_flex().flex_wrap().items_center().gap_2();
         Some(

@@ -72,7 +72,7 @@ pub use sidebar::{
     ArchivedRows, Ask, RowAccount, RowCard, RowMarks, RowShelf, ScopeMenu, ScopeProject, Shelf,
     Sidebar, SidebarItem, SidebarSearch, SidebarSection,
 };
-pub use sidebar_card::{ThreadCards, with_card_at};
+pub use sidebar_card::ThreadCards;
 
 /// The page with no thread open: what SkyeLab is and its main keys, or first-run setup while `show_setup`.
 pub struct Welcome {
