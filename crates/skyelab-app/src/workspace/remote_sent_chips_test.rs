@@ -17,7 +17,8 @@ fn names(cx: &mut VisualTestContext) -> Vec<String> {
 
 /// What the other machine keeps for send `nth` of the empty text: one file, `name`.
 fn keep(remote: &RemoteSide, nth: i64, name: &str) {
-    let meta = serde_json::json!({"body": "", "files": [name]}).to_string();
+    let context = serde_json::json!({"kind": "Thread", "label": "Other thread", "text": "t", "thread": 5});
+    let meta = serde_json::json!({"body": "", "contexts": [context], "files": [name]}).to_string();
     let message = skyelab_store::SentMessage {
         shown: String::new(),
         nth,
@@ -64,6 +65,11 @@ fn a_remote_files_only_message_names_its_files(cx: &mut TestAppContext) {
     let shown = names(cx);
     assert!(shown.iter().any(|n| n == "File chip: old.txt"), "NO_CHIP: {shown:?}");
     assert!(shown.iter().any(|n| n == "Prompt: old.txt"), "EMPTY: {shown:?}");
+    let thread = view.read_with(cx, |v, _| {
+        let meta = v.sent.get(&v.items, p[0]).and_then(|s| s.meta.clone()).expect("kept");
+        meta.contexts[0].thread
+    });
+    assert_eq!(thread, None, "another machine's thread id never opens a thread here");
 
     // A live one: pushed as it is stored, before its chips are kept, as the sending machine does.
     remote.push("prompt", "\"\"");

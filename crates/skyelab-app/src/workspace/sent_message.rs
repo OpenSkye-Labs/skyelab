@@ -148,7 +148,9 @@ impl SentMessages {
     }
 
     /// Keeps another machine's send `nth` of `shown`: its chips and file names, with no file bytes.
-    pub(crate) fn put(&mut self, shown: &str, nth: usize, meta: SentMeta) {
+    pub(crate) fn put(&mut self, shown: &str, nth: usize, mut meta: SentMeta) {
+        // Its thread ids are that machine's: a click here would open this machine's thread of that id.
+        meta.contexts.iter_mut().for_each(|c| c.thread = None);
         self.entry(shown, Some(nth)).meta = Some(meta);
     }
 
