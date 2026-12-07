@@ -388,6 +388,14 @@ impl ItemsView for ThreadView {
                 .take_while(|i| !matches!(i, crate::workspace::thread_model::Item::Prompt(_)))
                 .any(|i| matches!(i, crate::workspace::thread_model::Item::Tool(t) if t.id == id))
     }
+    fn take_box_reveal(&mut self, rows: &[u64]) -> Option<u64> {
+        let r = &mut self.timeline.find.box_reveal;
+        r.filter(|k| rows.contains(k)).and_then(|_| r.take())
+    }
+    fn live_turn(&self) -> bool {
+        // A live session too: the turn count drops before its result lands; the fold must not open between.
+        self.turn_running() || self.session.is_some()
+    }
     fn agent_alive(&self) -> bool {
         self.session.is_some() || self.remote_thread_id().is_some()
     }
@@ -458,20 +466,5 @@ impl ItemsView for ThreadView {
         cx: &mut Context<Self>,
     ) {
         self.open_message_menu(is_markdown, text, at, window, cx);
-    }
-}
-
-impl ThreadView {
-    /// "Label · id" of the account the thread was started with, from its store row.
-    #[cfg(all(test, unix))] // only the unix-only thread tests read it
-    pub fn badge(&self) -> Option<gpui::SharedString> {
-        let id = &self.thread.as_ref()?.account_id;
-        let label = self
-            .config
-            .accounts
-            .iter()
-            .find(|a| &a.id == id)
-            .map_or("Unknown account", |a| a.label.as_str());
-        Some(format!("{label} · {id}").into())
     }
 }

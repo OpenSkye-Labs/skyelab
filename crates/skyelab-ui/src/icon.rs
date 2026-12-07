@@ -32,6 +32,18 @@ impl Icon {
         self
     }
 
+    /// Breathes: its alpha eases down and back on a loop (a running turn's live row, T3's shimmer). A scene animation
+    /// like the spinner's turn, so no view renders for it; under reduce motion it stays whole.
+    pub fn pulse(self) -> Self {
+        self.timed(
+            TimedTransformation::new(std::time::Duration::from_millis(1400))
+                .from(Transformation::alpha(1.))
+                .to(Transformation::alpha(0.35))
+                .with_easing(gpui::Easing::EaseInOut)
+                .alternate(),
+        )
+    }
+
     #[cfg(test)]
     pub(crate) fn timed_transformation(&self) -> Option<TimedTransformation> {
         self.transformation
