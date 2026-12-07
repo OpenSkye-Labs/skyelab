@@ -104,6 +104,9 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
 - **`Card` / `Divider`** (`ui/surface.rs`): a card is radius 12 with a hairline border on the muted fill. Use `raised()`
   for one floating over the page and `flush()` for one holding `group_row`s. A divider is a 1 px hairline, `vertical()`
   inside a row.
+- **`SystemDivider`** (`ui/system_divider.rs`): T3's timeline lifecycle line, hairlines either side of a small centered
+  pill: `SystemDivider::new(("divider", key), label).icon(..).action(button)`. The words are a named label node; an
+  action (Retry) sits after a "·" and stays its own control.
 - **`Dialog`** (`ui/dialog.rs`, `ui/dialog_layer.rs`): ours. `ui::open_dialog(window, cx, |d, _, _| d.title(..).w(..)
   .child(..).footer(dialog_footer().child(dialog_cancel(id)).child(action)))`; `title` is text (the heading and the
   dialog's accessible name). The layer brings the backdrop, Esc, the focus trap, the fade and a ✕ named
