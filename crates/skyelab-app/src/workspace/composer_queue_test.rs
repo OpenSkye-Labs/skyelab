@@ -48,7 +48,7 @@ mod live {
     use std::path::{Path, PathBuf};
 
     /// A `claude` that logs each stdin line to `stdin.txt` and answers each prompt with a result, two seconds
-    /// late for a prompt saying "hold".
+    /// late for a prompt saying "hold". A `crash-once` file makes the next start die before its init.
     fn slow_fake(dir: &Path) -> PathBuf {
         use std::os::unix::fs::PermissionsExt as _;
         let bin = dir.join("slow-claude.sh");
@@ -56,6 +56,7 @@ mod live {
             &bin,
             r#"#!/bin/sh
 printf '%s\n' "$*" >> args.txt
+[ -f crash-once ] && { rm crash-once; exit 3; }
 printf '{"type":"system","subtype":"init","session_id":"s1","model":"m"}\n'
 while IFS= read -r l; do
   printf '%s\n' "$l" >> stdin.txt
@@ -278,8 +279,17 @@ done
             })
         });
         assert_eq!(sent(&f), ["hold one"], "/clear never reaches the agent");
+        // The first start after it dies before the agent reports a session; the old one still mustn't come back.
+        std::fs::write(f.project_dir.join("crash-once"), "").expect("crash marker");
+        type_text(&thread, "dies", "enter", cx);
+        wait_until(cx, "the failed start", |cx| {
+            // The exit is watched on a timer, which runs on the test clock.
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(1));
+            launches(&f).len() >= 2 && thread.read_with(cx, |t, _| t.session.is_none())
+        });
         type_text(&thread, "fresh", "enter", cx);
-        wait_until(cx, "a second launch", |_| launches(&f).len() >= 2);
+        wait_until(cx, "a third launch", |_| launches(&f).len() >= 3);
         assert!(
             launches(&f).iter().all(|a| !a.contains("--resume")),
             "the new session starts fresh: {:?}",

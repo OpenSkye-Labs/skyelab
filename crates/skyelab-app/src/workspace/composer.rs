@@ -65,7 +65,7 @@ mod composer_popover;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "composer_press_test.rs"]
 mod composer_press_test;
-pub(in crate::workspace) use composer_clear::new_session_pending;
+pub(in crate::workspace) use composer_clear::new_session_after;
 #[path = "composer_queue.rs"]
 mod composer_queue;
 #[cfg(test)]

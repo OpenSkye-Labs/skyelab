@@ -2,21 +2,18 @@
 //! before stays visible above a "New session" divider. The divider is stored, so the fresh start survives a restart.
 
 use super::thread::ThreadView;
-use crate::workspace::thread_model::{Item, Record};
+use crate::workspace::thread_model::Record;
 use gpui::Context;
 use skyelab_agent::{Divider, Event};
 
-/// Whether the next send starts a new session: a "New session" divider came after the last prompt.
-pub(in crate::workspace) fn new_session_pending(items: &[Item]) -> bool {
-    items
-        .iter()
-        .rev()
-        .find_map(|i| match i {
-            Item::Divider(Divider::NewSession) => Some(true),
-            Item::Prompt(_) => Some(false),
-            _ => None,
-        })
-        .unwrap_or(false)
+/// Whether the next start is a new session once `record` arrives: a "New session" divider sets it, and only the next
+/// agent's own init clears it. A prompt doesn't, so a start that fails before init never resumes the cleared session.
+pub(in crate::workspace) fn new_session_after(pending: bool, record: &Record) -> bool {
+    match record {
+        Record::Agent(Event::Divider(Divider::NewSession)) => true,
+        Record::Agent(Event::Init { .. }) => false,
+        _ => pending,
+    }
 }
 
 impl ThreadView {
@@ -31,7 +28,7 @@ impl ThreadView {
             self.composer.notice = Some("The agent is still starting; /clear once it runs.".into());
             return cx.notify();
         }
-        if self.thread.is_none() || new_session_pending(&self.items) {
+        if self.thread.is_none() || self.new_session {
             return cx.notify(); // nothing sent yet: the first send starts a new session anyway
         }
         if self.session.is_some() {
@@ -48,15 +45,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_divider_after_the_last_prompt_starts_a_new_session() {
-        let prompt = || Item::Prompt("hi".into());
-        let divider = || Item::Divider(Divider::NewSession);
-        assert!(!new_session_pending(&[]));
-        assert!(!new_session_pending(&[prompt()]));
-        assert!(new_session_pending(&[prompt(), divider()]));
+    fn only_the_next_init_ends_a_pending_new_session() {
+        let fold = |records: &[Record]| records.iter().fold(false, new_session_after);
+        let prompt = || Record::Prompt("hi".into());
+        let divider = || Record::Agent(Event::Divider(Divider::NewSession));
+        let init = || {
+            Record::Agent(Event::Init {
+                session_id: "s2".into(),
+                model: String::new(),
+            })
+        };
+        assert!(!fold(&[]));
+        assert!(!fold(&[prompt()]));
+        assert!(fold(&[prompt(), divider()]));
+        // The next prompt is stored before its agent starts: a launch that fails there still starts fresh next time.
         assert!(
-            !new_session_pending(&[divider(), prompt()]),
-            "the fresh session started"
+            fold(&[divider(), prompt()]),
+            "a prompt alone isn't the new session"
+        );
+        assert!(
+            !fold(&[divider(), prompt(), init()]),
+            "the new session started"
         );
     }
 }

@@ -15,22 +15,22 @@ impl ThreadView {
         &mut self,
         text: String,
         attachments: Vec<skyelab_agent::Attachment>,
-        mut thread: Thread,
+        thread: Thread,
         resolved: Result<Account, String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.error = None;
-        // After `/clear` the thread starts a new session (its row takes the new id when the agent reports it).
-        if super::composer::new_session_pending(&self.items) {
-            thread.agent_session_id = None;
-        }
         if let Some(why) = history_refusal(&thread) {
             self.composer.attachments.extend(attachments); // kept with the unsent text
             self.resume_refused = Some(why.into());
             return cx.notify();
         }
-        if let Some(session) = thread.agent_session_id.as_deref()
+        // After `/clear` the launch starts a new session (`start_agent`): the old one's other users don't matter.
+        if let Some(session) = thread
+            .agent_session_id
+            .as_deref()
+            .filter(|_| !self.new_session)
             && lock(&self.backend.store)
                 .and_then(|s| s.session_busy_elsewhere(thread.id, session))
                 .unwrap_or(false)

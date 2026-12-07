@@ -36,7 +36,7 @@ impl ThreadView {
             Some("This thread has ended and has no agent session to continue. Start a new thread.")
         } else if self.items.is_empty() {
             None // nothing ran yet (a new side chat): there is no agent to have ended
-        } else if super::thread::composer::new_session_pending(&self.items) {
+        } else if self.new_session {
             Some("Your next message starts a new session.")
         } else {
             Some("The agent has ended. Send a message to continue its session.")

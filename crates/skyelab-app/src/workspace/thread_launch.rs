@@ -63,9 +63,12 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) {
         self.rerun = None;
+        // Fail closed: nothing resumes the session a `/clear` ended, whichever path starts the agent. The row keeps
+        // its id until the new session reports one, so a start that fails leaves the thread able to send again.
+        let fresh = self.new_session;
         self.resumed_prompt = resume
             .as_ref()
-            .filter(|t| t.agent_session_id.is_some())
+            .filter(|t| t.agent_session_id.is_some() && !fresh)
             .map(|_| text.clone());
         self.starting = true;
         self.startup = Some(crate::workspace::thread_hooks::Startup {
@@ -174,6 +177,7 @@ impl ThreadView {
                                 // Checked and marked under one lock, so two resumes of one session can't both pass.
                                 let store = lock(&store)?;
                                 if let Some(session) = thread.agent_session_id.as_deref()
+                                    && !fresh
                                     && store.session_busy_elsewhere(thread.id, session)?
                                 {
                                     anyhow::bail!(BUSY_ELSEWHERE);
@@ -260,7 +264,7 @@ impl ThreadView {
                         let launch = Launch {
                             account: &account,
                             dir: &cwd,
-                            resume: thread.agent_session_id.as_deref(), // a new row has none
+                            resume: thread.agent_session_id.as_deref().filter(|_| !fresh), // a new row has none
                             prompt: &prompt,
                             mcp_config: grant.as_ref().map(|g| g.config_path()),
                             model: pick.model.as_deref(),
