@@ -24,7 +24,7 @@ pub(in crate::workspace) struct DraggedFile {
 }
 
 /// What follows the pointer while a row is dragged: its name.
-pub(super) struct DragChip(pub(super) String);
+pub(in crate::workspace) struct DragChip(pub(in crate::workspace) String);
 
 impl Render for DragChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

@@ -6,7 +6,11 @@
 use super::composer_context::ChipKind;
 use super::composer_menu::{ContextPick, MenuItem, MenuKind};
 use super::thread::ThreadView;
-use gpui::{AppContext as _, Context, SharedString};
+use crate::ui::ActiveTheme as _;
+use gpui::{
+    AppContext as _, Context, InteractiveElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _,
+};
 use skyelab_core::{AccountsConfig, terminal_context};
 use skyelab_store::{Project, Thread};
 use std::collections::HashMap;
@@ -151,7 +155,45 @@ pub(crate) fn repo_pr_items(rows: &[skyelab_git::PrRow], linked: &[String]) -> V
         .collect()
 }
 
+/// A sidebar thread row being dragged: a composer takes it as a thread chip (`add_context_pick` checks it).
+#[derive(Clone)]
+pub(in crate::workspace) struct DraggedThread {
+    pub id: i64,
+    pub title: String,
+}
+
+/// A sidebar row (`thread-<id>`) made draggable onto a composer; any other row as it is.
+pub(in crate::workspace) fn draggable_thread(
+    row: gpui::Stateful<gpui::Div>,
+    id: &str,
+    title: &str,
+) -> gpui::Stateful<gpui::Div> {
+    match id.strip_prefix("thread-").and_then(|n| n.parse().ok()) {
+        Some(id) => row.on_drag(
+            DraggedThread {
+                id,
+                title: title.to_owned(),
+            },
+            |d, _, _, cx| cx.new(|_| crate::workspace::files::DragChip(d.title.clone())),
+        ),
+        None => row,
+    }
+}
+
 impl ThreadView {
+    /// The composer card takes a sidebar thread dropped on it as a thread chip, as the `#` menu adds it.
+    pub(super) fn take_thread_drops(
+        &self,
+        card: gpui::Stateful<gpui::Div>,
+        cx: &Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        card.drag_over::<DraggedThread>(|style, _, _, cx| style.border_color(cx.theme().ring))
+            .on_drop(cx.listener(|this, d: &DraggedThread, window, cx| {
+                this.add_context_pick(ContextPick::Thread(d.id), cx);
+                this.focus_prompt(window, cx);
+            }))
+    }
+
     /// The `#` rows for this composer (`MenuKind::Context`), or the `@` menu's thread and project rows
     /// (`MenuKind::Files`), read off the UI thread. Unbound or another kind: none.
     pub(super) fn context_menu_items(

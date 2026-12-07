@@ -285,3 +285,72 @@ fn hash_lists_the_repos_pull_requests_with_the_accounts_gh(cx: &mut gpui::TestAp
     assert!(labels(&thread, cx).is_empty());
     assert!(calls(&gh).is_empty(), "acme's gh stays unused");
 }
+
+#[gpui::test]
+fn dragging_a_sidebar_thread_onto_the_composer_adds_its_chip(cx: &mut gpui::TestAppContext) {
+    use crate::ui::test_support::snapshots;
+    use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, point, px};
+
+    let f = fixture();
+    let (ws, thread, cx) = open_thread(&f, cx);
+    let project = ws
+        .read_with(cx, |ws, _| ws.project.as_ref().map(|p| p.id))
+        .expect("project");
+    let sibling = {
+        let s = f.store.lock().expect("store");
+        let new = NewThread {
+            project_id: project,
+            title: "dragged sibling",
+            cwd: &f.project,
+            account_id: "acme",
+            status: "idle",
+        };
+        s.create_thread(&new).expect("thread").id
+    };
+    ws.update(cx, |ws, cx| ws.load_threads(cx));
+    let row = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, _| {
+            snapshots(window)
+                .iter()
+                .find(|s| s.label().is_some_and(|l| l.contains("dragged sibling")) && s.visible())
+                .map(|s| s.bounds().center())
+        })
+    };
+    wait_until(cx, "the sidebar row", |cx| row(cx).is_some());
+    let from = row(cx).expect("row");
+    let to = cx.update(|window, _| {
+        snapshots(window)
+            .iter()
+            .find(|s| s.label() == Some("Message prompt"))
+            .expect("the composer's prompt")
+            .bounds()
+            .center()
+    });
+    cx.simulate_event(MouseDownEvent {
+        button: MouseButton::Left,
+        position: from,
+        modifiers: Modifiers::none(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    for at in [from + point(px(8.), px(0.)), to, to] {
+        cx.simulate_event(MouseMoveEvent {
+            position: at,
+            pressed_button: Some(MouseButton::Left),
+            modifiers: Modifiers::none(),
+        });
+    }
+    cx.simulate_event(MouseUpEvent {
+        button: MouseButton::Left,
+        position: to,
+        modifiers: Modifiers::none(),
+        click_count: 1,
+    });
+    wait_until(cx, "the dropped thread's chip", |cx| {
+        thread.read_with(cx, |t, _| t.composer.contexts.len() == 1)
+    });
+    let chip = thread.read_with(cx, |t, _| t.composer.contexts[0].clone());
+    assert_eq!((chip.kind, chip.thread), (ChipKind::Thread, Some(sibling)));
+    let prompt = thread.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string());
+    assert!(prompt.starts_with("[dragged sibling]("), "{prompt:?}");
+}

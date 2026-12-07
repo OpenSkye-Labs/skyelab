@@ -20,30 +20,23 @@ pub struct ThreadCards(pub std::collections::HashMap<i64, Rc<RowCard>>);
 
 impl gpui::Global for ThreadCards {}
 
-/// `row` as the trigger of its card; `row` as it is when it has none.
+/// `row` as the trigger of its card; `row` as it is when it has none. While `shown` is false (a click held cards back)
+/// the card is held shut, its wrapper kept so the row's element id holds mid-press (a drag starts from it).
 pub(super) fn with_card(
     id: &SharedString,
     row: impl IntoElement + 'static,
     card: Option<Rc<RowCard>>,
-) -> AnyElement {
-    with_card_at(id, row, card, Anchor::LeftCenter)
-}
-
-/// [`with_card`], its card placed at `anchor` of the trigger.
-pub fn with_card_at(
-    id: &SharedString,
-    row: impl IntoElement + 'static,
-    card: Option<Rc<RowCard>>,
-    anchor: Anchor,
+    shown: bool,
 ) -> AnyElement {
     let Some(card) = card else {
         return row.into_any_element();
     };
     HoverCard::new(SharedString::from(format!("card-{id}")))
-        .anchor(anchor)
+        .anchor(Anchor::LeftCenter)
         .open_delay(OPEN_DELAY)
         .w_full()
         .trigger(row)
+        .held(!shown)
         .content(move |_, cx| render_card(&card, cx))
         .into_any_element()
 }

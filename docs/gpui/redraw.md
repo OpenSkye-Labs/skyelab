@@ -188,3 +188,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - Tool rows of the timeline don't reach `ui::test_support::snapshots` (no `.test_support()`), so "no accessibility
   name contains X" passes vacuously for them: assert a hidden row by its laid-out height,
   `own_list().bounds_for_item(ix)`.
+- Never wrap an element conditionally on state a press changes (a hover card dropped while a click holds cards back):
+  the wrapper is part of the element's global id, so the next frame's element is a new one and GPUI forgets the
+  pending mouse-down a drag starts from. Keep the wrapper and hold it shut (`HoverCard::held`; #327's sidebar thread
+  drag never started until it did).

@@ -400,6 +400,7 @@ pub struct HoverCard {
     style: StyleRefinement,
     trigger: Option<AnyElement>,
     content: Option<CardContent>,
+    held: bool,
 }
 
 impl HoverCard {
@@ -412,7 +413,16 @@ impl HoverCard {
             style: StyleRefinement::default(),
             trigger: None,
             content: None,
+            held: false,
         }
+    }
+
+    /// While `held` (a click just landed on the trigger), the card stays shut and its delay waits for the pointer to
+    /// move again. Hold it this way rather than leaving the card out: dropping the wrapper changes the trigger's
+    /// element id, and GPUI forgets the press a drag starts from (docs/gpui/redraw.md).
+    pub fn held(mut self, held: bool) -> Self {
+        self.held = held;
+        self
     }
 
     pub fn anchor(mut self, anchor: Anchor) -> Self {
@@ -457,6 +467,9 @@ impl RenderOnce for HoverCard {
             over_card: false,
             timer: None,
         });
+        if self.held {
+            state.update(cx, |s, _| (s.open, s.timer) = (false, None));
+        }
         let (open, bounds) = (state.read(cx).open, state.read(cx).bounds);
         let delays = (self.open_delay, self.close_delay);
         let top = matches!(
@@ -476,11 +489,19 @@ impl RenderOnce for HoverCard {
                 .child(content(window, cx))
                 .into_any_element()
         });
-        let hover = state.clone();
+        let (hover, moved) = (state.clone(), state.clone());
         let trigger = div()
             .id("trigger")
             .on_hover(move |hovered, _, cx| {
                 hover.update(cx, |s, cx| s.hover(true, *hovered, delays, cx))
+            })
+            // After a hold, the pointer resting on the trigger again starts the delay (no hover change says so).
+            .on_mouse_move(move |_, _, cx| {
+                moved.update(cx, |s, cx| {
+                    if s.over_trigger && !s.open && s.timer.is_none() {
+                        s.hover(true, true, delays, cx);
+                    }
+                })
             })
             .children(self.trigger)
             .into_any_element();

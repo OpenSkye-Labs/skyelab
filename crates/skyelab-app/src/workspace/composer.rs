@@ -15,6 +15,7 @@ mod composer_checkout_menu;
 pub(crate) mod composer_context;
 #[path = "composer_context_pick.rs"]
 mod composer_context_pick;
+pub(in crate::workspace) use composer_context_pick::draggable_thread;
 #[path = "composer_draft.rs"]
 mod composer_draft;
 pub(in crate::workspace) use composer_draft::recallable;
@@ -261,6 +262,7 @@ impl ThreadView {
                     this.insert_mention(&text, window, cx);
                 },
             ))
+            .map(|card| self.take_thread_drops(card, cx))
             .child(measure)
             .children(menu_el)
             .children(stash_menu)
