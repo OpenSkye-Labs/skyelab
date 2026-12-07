@@ -183,6 +183,60 @@ impl Store {
     }
 }
 
+/// Copies thread `from`'s kept chips and files to its fork `to`, for the sends `events` (the fork's copied rows) hold: a
+/// send numbered below the copies of its text. A row from before version 33 (no number) goes with any copy of its text.
+pub(crate) fn copy_sent(
+    conn: &rusqlite::Connection,
+    from: i64,
+    to: i64,
+    events: &[crate::Event],
+) -> Result<()> {
+    let mut copies: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for e in events
+        .iter()
+        .filter(|e| matches!(e.kind.as_str(), "prompt" | "steer"))
+    {
+        if let Ok(shown) = serde_json::from_str::<String>(&e.payload_json) {
+            *copies.entry(shown).or_default() += 1;
+        }
+    }
+    let copied = |shown: &str, nth: Option<i64>| {
+        copies
+            .get(shown)
+            .is_some_and(|n| nth.is_none_or(|nth| nth < *n))
+    };
+    let files = conn.prepare(
+        "SELECT shown, nth, name, data, created_at FROM (
+             SELECT 0 AS src, id, shown, NULL AS nth, name, data, created_at FROM sent_images WHERE thread_id = ?1
+             UNION ALL
+             SELECT 1, id, shown, nth, name, data, created_at FROM sent_files WHERE thread_id = ?1
+         ) ORDER BY src, id",
+    )?
+    .query_map([from], |r| {
+        Ok((r.get::<_, String>(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get::<_, Vec<u8>>(3)?, r.get::<_, i64>(4)?))
+    })?
+    .collect::<rusqlite::Result<Vec<(String, Option<i64>, _, _, _)>>>()?;
+    for (shown, nth, name, data, at) in files.into_iter().filter(|f| copied(&f.0, f.1)) {
+        conn.execute(
+            "INSERT INTO sent_files (thread_id, shown, nth, name, data, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![to, shown, nth, name, data, at],
+        )?;
+    }
+    let messages = conn
+        .prepare("SELECT shown, nth, meta, created_at FROM sent_messages WHERE thread_id = ?1 ORDER BY id")?
+        .query_map([from], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (shown, nth, meta, at) in messages.into_iter().filter(|m| copied(&m.0, Some(m.1))) {
+        conn.execute(
+            "INSERT INTO sent_messages (thread_id, shown, nth, meta, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![to, shown, nth, meta, at],
+        )?;
+    }
+    trim(conn, MAX_SENT_IMAGE_BYTES)
+}
+
 /// Deletes the oldest files of both tables (the older table's first) until the rest fit in `max_bytes`.
 fn trim(conn: &rusqlite::Connection, max_bytes: i64) -> Result<()> {
     for (table, src) in [("sent_images", 0), ("sent_files", 1)] {
