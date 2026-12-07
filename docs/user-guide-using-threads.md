@@ -16,12 +16,17 @@ it to the account you picked and lists it as the project **Scratch · <account>*
 ### The composer
 
 - **Attach** (the paperclip), drag files onto the composer, or paste an image or copied files. Images (PNG, JPEG,
-  GIF, WebP), PDFs and text files work, up to 5 MB each and 10 per message; each shows as a chip you can remove.
-  An image's chip shows the image, and a click opens it large, so you can check it before sending.
-  Claude gets them as image and document blocks. Codex gets images and text files, not PDFs.
-- **Long pastes become files.** Pasting text of 8 KB or more, or 200 lines or more, attaches it as `pasted-text.txt`
+  GIF, WebP), PDFs and text files work: up to 100 files and 80 MB per message, images up to 10 MB each and other
+  files up to 5 MB. Images sit in a row of thumbnails above the prompt, each with an × to remove it; a click opens
+  one large, so you can check it before sending. Other files show as chips under them. Claude gets them as image and
+  document blocks; its API takes images up to 5 MB, so a bigger PNG or JPEG is scaled down to fit and a bigger GIF or
+  WebP is refused. Codex gets images and text files, not PDFs.
+- **Drop a folder** on the composer to add its path to the prompt (`@src/assets`, or its full path when it is outside
+  the project). Nothing in it is read or sent; the agent reads the folder itself. Only on threads on this machine.
+- **Long pastes become files.** Pasting 32 KB of text or more attaches it as `pasted-text.txt`
   (`pasted-text-2.txt`, … after that) instead of filling the prompt. **Paste as text** under the composer puts the
-  last one back into the prompt. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
+  last one back into the prompt, and <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd>) pastes it into the prompt from the
+  start. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
   your text.
 - **Images you sent** show as thumbnails inside your message, in place of their names, also after you quit and
   reopen SkyeLab: they are kept with the thread in SkyeLab's own data folder (readable by your user only) and deleted
@@ -64,7 +69,7 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   stashed under, so a quote of one account's agent can reach another account's agent this way. Only a thread,
   pull request, issue or side-chat chip is checked again: it comes back only on the account it was picked under,
   while that account may still run in its folder, else a note says it was left out. A
-  restore that would pass 8 chips or 10 files is refused and the entry stays in the stash.
+  restore that would pass 8 chips or 100 files is refused and the entry stays in the stash.
 - **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧M</kbd>. Words appear in the prompt at the
   cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧M</kbd> again
   or the check mark finishes; <kbd>Esc</kbd> or × puts your draft back as it was; Send finishes and sends what is in the

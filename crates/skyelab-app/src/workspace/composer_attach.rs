@@ -1,7 +1,7 @@
 //! Files for the next message: the paperclip's file dialog, drag-drop and paste, each read off the UI thread and
 //! checked against the caps before it shows as a chip.
 
-use super::composer_state::AttachFiles;
+use super::composer_state::{AttachFiles, PasteInline};
 use super::thread::ThreadView;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, AppContext as _, ClipboardEntry, ClipboardItem, Context, SharedString, Window, div,
     prelude::*,
 };
-use skyelab_agent::{Attachment, MAX_ATTACHMENTS};
+use skyelab_agent::{Attachment, MAX_ATTACHMENTS, MAX_TOTAL_BYTES};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -29,7 +29,7 @@ impl ThreadView {
     pub(in crate::workspace) fn attach_files(
         &mut self,
         _: &AttachFiles,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
@@ -38,18 +38,20 @@ impl ThreadView {
             multiple: true,
             prompt: Some("Attach".into()),
         });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = paths.await {
-                let _ = this.update(cx, |this, cx| this.attach_paths(paths, cx));
+                let _ = this.update_in(cx, |this, window, cx| this.attach_paths(paths, window, cx));
             }
         })
         .detach();
     }
 
-    /// Reads each file off the UI thread and adds it, or says why not. Over the cap, nothing is read.
+    /// Reads each file off the UI thread and adds it, or says why not. Over the cap, nothing is read. A folder is
+    /// never read: its path goes into the prompt as a mention (T3's folder drop), for the agent to read in place.
     pub(in crate::workspace) fn attach_paths(
         &mut self,
         paths: Vec<PathBuf>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.read_only {
@@ -58,25 +60,37 @@ impl ThreadView {
         let room = MAX_ATTACHMENTS.saturating_sub(self.composer.attachments.len());
         let task = cx.background_spawn(async move {
             let mut out = Vec::new();
-            for (i, path) in paths.into_iter().enumerate() {
-                if i >= room {
-                    out.push(Err(format!(
-                        "a message can carry up to {MAX_ATTACHMENTS} files"
-                    )));
-                    break;
+            let mut files = 0;
+            for path in paths {
+                if path.is_dir() {
+                    out.push(Dropped::Folder(path));
+                } else if files < room {
+                    files += 1;
+                    out.push(Dropped::File(read_attachment(&path)));
+                } else if files == room {
+                    files += 1; // said once
+                    let why = format!("a message can carry up to {MAX_ATTACHMENTS} files");
+                    out.push(Dropped::File(Err(why)));
                 }
-                out.push(read_attachment(&path));
             }
             out
         });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let read = task.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.composer.attach_error = None;
                 for r in read {
                     match r {
-                        Ok(a) => this.add_attachment(a, cx),
-                        Err(e) => this.attach_failed(e, cx),
+                        Dropped::File(Ok(a)) => this.add_attachment(a, cx),
+                        Dropped::File(Err(e)) => this.attach_failed(e, cx),
+                        Dropped::Folder(_) if this.remote.is_some() => this.attach_failed(
+                            "Folders can be added only to threads on this machine",
+                            cx,
+                        ),
+                        Dropped::Folder(path) => {
+                            let text = folder_mention(&this.cwd, &path);
+                            this.insert_mention(&text, window, cx);
+                        }
                     }
                 }
                 cx.notify();
@@ -93,7 +107,7 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.attach_clipboard(item, cx) {
+        if self.attach_clipboard(item, window, cx) {
             return true;
         }
         match item.text() {
@@ -114,6 +128,7 @@ impl ThreadView {
     pub(in crate::workspace) fn attach_clipboard(
         &mut self,
         item: &ClipboardItem,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         let mut taken = false;
@@ -168,7 +183,7 @@ impl ThreadView {
                 }
                 ClipboardEntry::ExternalPaths(paths) => {
                     taken = true;
-                    self.attach_paths(paths.paths().to_vec(), cx);
+                    self.attach_paths(paths.paths().to_vec(), window, cx);
                 }
                 _ => {}
             }
@@ -179,8 +194,16 @@ impl ThreadView {
 
     /// Adds a read file, checked again here: reads finish in any order, and the account may not take its kind.
     fn add_attachment(&mut self, a: Attachment, cx: &mut Context<Self>) {
-        if self.composer.attachments.len() >= MAX_ATTACHMENTS {
+        let held = &self.composer.attachments;
+        if held.len() >= MAX_ATTACHMENTS {
             let why = format!("a message can carry up to {MAX_ATTACHMENTS} files");
+            return self.attach_failed(why, cx);
+        }
+        if held.iter().map(|h| h.data.len()).sum::<usize>() + a.data.len() > MAX_TOTAL_BYTES {
+            let why = format!(
+                "a message can carry up to {} MB of files",
+                MAX_TOTAL_BYTES >> 20
+            );
             return self.attach_failed(why, cx);
         }
         let unfit = self
@@ -227,6 +250,34 @@ impl ThreadView {
         cx.notify();
     }
 
+    /// Cmd/Ctrl+Shift+V: the clipboard's text goes into the prompt whole, however long (T3's inline paste). With no
+    /// text on the clipboard it pastes as usual.
+    pub(in crate::workspace) fn paste_inline(
+        &mut self,
+        _: &PasteInline,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
+        if self.read_only || self.composer.dictation.active() {
+            return; // the prompt takes no typing now
+        }
+        match item.text() {
+            Some(text) => {
+                match skyelab_core::prompt::over_limit(&text) {
+                    Some(why) => self.composer.notice = Some(why.into()),
+                    None => self.prompt.update(cx, |p, cx| p.replace(text, window, cx)),
+                }
+                cx.notify();
+            }
+            None => {
+                self.attach_clipboard(&item, window, cx);
+            }
+        }
+    }
+
     /// "Paste as text": the last long paste leaves its chip and goes into the prompt at the caret.
     pub(in crate::workspace) fn paste_as_text(
         &mut self,
@@ -240,6 +291,20 @@ impl ThreadView {
         self.prompt.update(cx, |p, cx| p.replace(text, window, cx));
         self.focus_prompt(window, cx);
         cx.notify();
+    }
+}
+
+/// What a dropped, picked or pasted path turned out to be.
+enum Dropped {
+    File(Result<Attachment, String>),
+    Folder(PathBuf),
+}
+
+/// A folder's prompt mention: its path in the project, else its full path (the project itself by its full path too).
+fn folder_mention(cwd: &std::path::Path, folder: &std::path::Path) -> String {
+    match crate::workspace::files::mention_text(cwd, folder, "") {
+        bare if bare == "@ " => format!("@{} ", folder.to_string_lossy().replace('\\', "/")),
+        text => text,
     }
 }
 

@@ -388,6 +388,7 @@ impl Render for ThreadView {
             .on_action(cx.listener(Self::send_prompt))
             .on_action(cx.listener(Self::steer_prompt))
             .on_action(cx.listener(Self::attach_files))
+            .on_action(cx.listener(Self::paste_inline))
             .on_action(cx.listener(Self::stash_prompt))
             .on_action(cx.listener(Self::toggle_dictation))
             .on_action(cx.listener(Self::cancel_dictation))
