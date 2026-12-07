@@ -1,6 +1,7 @@
 //! Review of #351's fixes: a PR gh's search found by its body text still shows, Go to source lands on an image-only
-//! reply's row with an earlier Find open, and only search-like `#` words go to GitHub. Go to source shows the quoted
-//! row itself, not merely one above it.
+//! reply's row with an earlier Find open, and only search-like `#` words go to GitHub. Its review: a search hit the
+//! first list already holds still shows, a stash that fails to save keeps the quote's row, and Go to source shows the
+//! quoted row itself.
 
 use super::composer_menu::{ContextPick, MenuKind};
 use super::timeline_focus_reveal_test::rooted_thread;
@@ -136,4 +137,36 @@ pub(super) fn shown(
         list.item_is_above_viewport(ix) == Some(false)
             && list.item_is_below_viewport(ix) == Some(false)
     })
+}
+
+/// A stash whose save fails puts the quote back with the row Go to source scrolls to.
+#[gpui::test]
+fn a_failed_stash_keeps_the_quotes_row(cx: &mut TestAppContext) {
+    let (f, view, cx) = rooted_thread(false, cx);
+    let text = "![](shot.png)";
+    let key = view.update(cx, |v, cx| {
+        v.push(
+            &super::thread_model::Record::Agent(Event::Assistant {
+                content: vec![Block::Text { text: text.into() }],
+            }),
+            cx,
+        );
+        v.items.key(v.own_list().item_count() - 1)
+    });
+    view.update_in(cx, |v, window, cx| {
+        v.quote_reply(text, Some(String::new()), Some(key), window, cx)
+    });
+    // A poisoned lock: the save fails.
+    let held = f.store.clone();
+    let _ = std::thread::spawn(move || {
+        let _guard = held.lock().expect("lock");
+        panic!("poison the store");
+    })
+    .join();
+    view.update_in(cx, |v, window, cx| {
+        v.stash_prompt(&super::composer_stash::StashPrompt, window, cx)
+    });
+    cx.run_until_parked();
+    let row = view.read_with(cx, |v, _| v.composer.contexts.first().map(|c| c.row));
+    assert_eq!(row, Some(Some(key)), "ROLLBACK_LOST_ROW");
 }
