@@ -391,6 +391,14 @@ impl ItemsView for ThreadView {
                 .take_while(|i| !matches!(i, crate::workspace::thread_model::Item::Prompt(_)))
                 .any(|i| matches!(i, crate::workspace::thread_model::Item::Tool(t) if t.id == id))
     }
+    fn take_box_reveal(&mut self, rows: &[u64]) -> Option<u64> {
+        let r = &mut self.timeline.find.box_reveal;
+        r.filter(|k| rows.contains(k)).and_then(|_| r.take())
+    }
+    fn live_turn(&self) -> bool {
+        // A live session too: the turn count drops before its result lands; the fold must not open between.
+        self.turn_running() || self.session.is_some()
+    }
     fn agent_alive(&self) -> bool {
         self.session.is_some() || self.remote_thread_id().is_some()
     }
