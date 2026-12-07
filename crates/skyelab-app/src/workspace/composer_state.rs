@@ -14,6 +14,8 @@ use std::sync::Arc;
 
 #[path = "composer_fit.rs"]
 mod composer_fit;
+#[path = "composer_menu_load.rs"]
+mod composer_menu_load;
 pub(in crate::workspace) use composer_fit::{fits, shown_prompt, unfit};
 
 actions!(
@@ -292,45 +294,6 @@ impl ThreadView {
         // Read each time a menu opens: the agent adds and removes files between turns.
         self.load_menu_items(t.kind, cx);
         cx.notify();
-    }
-
-    pub(in crate::workspace) fn load_menu_items(&mut self, kind: MenuKind, cx: &mut Context<Self>) {
-        // Its files, threads and commands are on the other machine: nothing of this machine's is offered.
-        if self.remote.is_some() {
-            return self.load_remote_at_items(kind, cx);
-        }
-        let cwd = self.cwd.clone();
-        let account = self.composer_account();
-        let contexts = (kind == MenuKind::Context).then(|| self.context_menu_items());
-        if kind == MenuKind::Files {
-            self.list_codex_models(cx); // the menu reloads when they land
-            self.list_cursor_models(cx);
-            self.list_antigravity_models(cx);
-        }
-        let models = (kind == MenuKind::Files).then(|| self.mention_models());
-        let side_commands = !self.is_side_chat();
-        let task = cx.background_spawn(async move {
-            match (kind, account) {
-                // Its own check: only threads of the composer's account (none when unbound).
-                (MenuKind::Context, _) => contexts
-                    .map_or(Ok(Vec::new()), |read| read())
-                    .unwrap_or_default(),
-                (MenuKind::Files, _) => composer_menu::at_items(models.unwrap_or_default(), &cwd),
-                // Unbound: no account dir to read, so nothing (never the parent's).
-                (_, None) => Vec::new(),
-                (MenuKind::Commands, Some(a)) => {
-                    composer_menu::command_items(a.provider, &a.config_dir, &cwd, side_commands)
-                }
-                (MenuKind::Skills, Some(a)) => {
-                    composer_menu::skill_items(a.provider, &a.config_dir)
-                }
-            }
-        });
-        cx.spawn(async move |this, cx| {
-            let items = Arc::new(task.await);
-            let _ = this.update(cx, |this, cx| this.set_menu_items(kind, items, cx));
-        })
-        .detach();
     }
 
     pub(in crate::workspace) fn set_menu_items(

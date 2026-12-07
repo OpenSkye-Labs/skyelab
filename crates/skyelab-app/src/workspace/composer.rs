@@ -101,6 +101,9 @@ mod context_chips_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "live_rebind_test.rs"]
 mod live_rebind_test;
+#[cfg(all(test, unix))] // the fake agents and gh are shell scripts
+#[path = "mentions_test.rs"]
+mod mentions_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "model_picker_keys_test.rs"]
 mod model_picker_keys_test;

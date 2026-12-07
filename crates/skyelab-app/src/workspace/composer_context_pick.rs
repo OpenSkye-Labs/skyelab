@@ -1,13 +1,14 @@
-//! The composer's `#` menu: this project's threads and their linked pull requests, picked as context chips. Only a
-//! thread that ran on the composer's own account, in a folder still bound to it, is ever offered or read: another
-//! account's thread stays out of this account's prompt.
+//! The composer's `#` menu: this project's threads, their linked pull requests and the repo's open pull requests,
+//! picked as context chips; and the `@` menu's thread and project rows. Only a thread that ran on the composer's own
+//! account, in a folder still bound to it, is ever offered or read: another account's thread stays out of this
+//! account's prompt. The repo's pull requests are listed with that account's gh only (`account_gh_dir`).
 
 use super::composer_context::ChipKind;
-use super::composer_menu::{ContextPick, MenuItem};
+use super::composer_menu::{ContextPick, MenuItem, MenuKind};
 use super::thread::ThreadView;
 use gpui::{AppContext as _, Context, SharedString};
 use skyelab_core::{AccountsConfig, terminal_context};
-use skyelab_store::Thread;
+use skyelab_store::{Project, Thread};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -95,43 +96,160 @@ pub(crate) fn context_items(
     out
 }
 
+/// The `@` menu's thread rows (the `#` thread rows, marked as threads) and project rows: every other project
+/// `account` may run in, inserting its folder as a mention.
+pub(crate) fn at_rows(
+    contexts: Vec<MenuItem>,
+    projects: &[Project],
+    current: i64,
+    account: &str,
+    config: &AccountsConfig,
+) -> Vec<MenuItem> {
+    let threads = contexts
+        .into_iter()
+        .filter(|i| matches!(i.context, Some(ContextPick::Thread(_))))
+        .map(|i| MenuItem {
+            detail: format!("Thread · {}", i.detail),
+            ..i
+        });
+    let projects = projects
+        .iter()
+        .filter(|p| p.id != current && config.thread_account(&p.path, Some(account)).is_ok())
+        .map(|p| {
+            let path = p.path.to_string_lossy();
+            MenuItem {
+                label: p.name.clone(),
+                detail: format!("Project · {path}"),
+                insert: if path.contains(char::is_whitespace) {
+                    format!("@\"{path}\" ")
+                } else {
+                    format!("@{path} ")
+                },
+                ..Default::default()
+            }
+        });
+    threads.chain(projects).collect()
+}
+
+/// The `#` rows for the repo's open pull requests, but those a thread already links (`linked`). The label is gh's
+/// number and title; only the number and link go in the chip, since the title is the PR author's text.
+pub(crate) fn repo_pr_items(rows: &[skyelab_git::PrRow], linked: &[String]) -> Vec<MenuItem> {
+    rows.iter()
+        // gh's JSON is untrusted: a github.com link only, as the Pull requests page opens.
+        .filter(|r| {
+            crate::workspace::gh_pages::browser_url(&r.url).is_some() && !linked.contains(&r.url)
+        })
+        .map(|r| MenuItem {
+            label: format!("PR #{} · {}", r.number, r.title),
+            detail: format!("Pull request · {}", r.author),
+            context: Some(ContextPick::RepoPr {
+                number: r.number,
+                url: r.url.clone(),
+            }),
+            ..Default::default()
+        })
+        .collect()
+}
+
 impl ThreadView {
-    /// The `#` rows for this composer, read off the UI thread. Unbound: none.
+    /// The `#` rows for this composer (`MenuKind::Context`), or the `@` menu's thread and project rows
+    /// (`MenuKind::Files`), read off the UI thread. Unbound or another kind: none.
     pub(super) fn context_menu_items(
         &self,
-    ) -> impl FnOnce() -> anyhow::Result<Vec<MenuItem>> + Send + 'static {
+        kind: MenuKind,
+    ) -> impl FnOnce() -> Vec<MenuItem> + Send + 'static {
         let (store, config, project, current) = (
             self.backend.store.clone(),
             self.config.clone(),
             self.project_id,
             self.thread.as_ref().map(|t| t.id),
         );
-        let account = self.composer_account().map(|a| a.id);
+        let account = self
+            .composer_account()
+            .map(|a| a.id)
+            .filter(|_| matches!(kind, MenuKind::Context | MenuKind::Files));
         move || {
-            let Some(account) = account else {
-                return Ok(Vec::new());
+            let read = || {
+                let Some(account) = account else {
+                    return anyhow::Ok(Vec::new());
+                };
+                let s = super::lock(&store)?;
+                let Some(p) = s.project(project)? else {
+                    return Ok(Vec::new());
+                };
+                let threads = s.list_threads(project)?;
+                let replies = s.last_replies(Some(project))?;
+                let now = crate::ui::now_ms();
+                let rows =
+                    context_items(&threads, current, &account, &config, &p.path, &replies, now);
+                Ok(match kind {
+                    MenuKind::Files => {
+                        at_rows(rows, &s.list_projects()?, project, &account, &config)
+                    }
+                    _ => rows,
+                })
             };
-            let s = super::lock(&store)?;
-            let Some(p) = s.project(project)? else {
-                return Ok(Vec::new());
-            };
-            let threads = s.list_threads(project)?;
-            let replies = s.last_replies(Some(project))?;
-            Ok(context_items(
-                &threads,
-                current,
-                &account,
-                &config,
-                &p.path,
-                &replies,
-                crate::ui::now_ms(),
-            ))
+            read().unwrap_or_default()
         }
+    }
+
+    /// The repo's open pull requests, read with the composer's account's gh once the `#` rows are in, and added to
+    /// the menu if it is still open. No GitHub remote, no login or a failed read: nothing.
+    pub(super) fn load_repo_prs(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.composer_account().map(|a| a.id) else {
+            return;
+        };
+        let (store, project) = (self.backend.store.clone(), self.project_id);
+        let accounts_file = cx
+            .try_global::<crate::workspace::AccountsFile>()
+            .map(|f| f.0.clone());
+        let config = crate::workspace::accounts_now(accounts_file.as_deref(), &self.config);
+        let gh = crate::workspace::gh_bin(cx);
+        let task = cx.background_spawn(async move {
+            let (path, linked) = {
+                let s = super::lock(&store)?;
+                let p = s
+                    .project(project)?
+                    .ok_or_else(|| anyhow::anyhow!("no project"))?;
+                let linked: Vec<String> = s
+                    .list_threads(project)?
+                    .into_iter()
+                    .filter_map(|t| t.pr_url)
+                    .collect();
+                (p.path, linked)
+            };
+            let repo = skyelab_git::repo_slug(&path)?;
+            // `check_use` for this account in the project's folder, and its own GitHub login.
+            let gh_dir = crate::workspace::gh_account::account_gh_dir(&config, &path, &account)?;
+            let github = skyelab_git::GitHub {
+                gh: &gh,
+                config_dir: &gh_dir,
+            };
+            let rows = skyelab_git::list_prs(&github, &repo, skyelab_git::PrFilter::All)?;
+            anyhow::Ok(repo_pr_items(&rows, &linked))
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(items) = task.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                let Some(menu) =
+                    (this.composer.menu.as_ref()).filter(|m| m.kind == MenuKind::Context)
+                else {
+                    return;
+                };
+                let mut all = menu.items.as_deref().cloned().unwrap_or_default();
+                all.extend(items);
+                this.set_menu_items(MenuKind::Context, std::sync::Arc::new(all), cx);
+            });
+        })
+        .detach();
     }
 
     /// Reads the picked thread (checked again: it may have moved since the menu opened) and adds its chip.
     pub(super) fn add_context_pick(&mut self, pick: ContextPick, cx: &mut Context<Self>) {
-        let (ContextPick::Thread(id) | ContextPick::Pr(id)) = pick;
+        let id = match &pick {
+            ContextPick::Thread(id) | ContextPick::Pr(id) => Some(*id),
+            ContextPick::RepoPr { .. } => None,
+        };
         let (store, config, project) = (
             self.backend.store.clone(),
             self.config.clone(),
@@ -142,6 +260,23 @@ impl ThreadView {
         };
         let read = cx.background_spawn(async move {
             let s = super::lock(&store)?;
+            if let ContextPick::RepoPr { number, url } = pick {
+                // Bound to the project's folder: `push_context` checks this account may still run there.
+                let Some(p) = s.project(project)? else {
+                    return Ok(None);
+                };
+                let text = format!("URL: {url}");
+                let bound = Some((account, p.path));
+                return Ok(Some((
+                    ChipKind::PullRequest,
+                    format!("PR #{number}"),
+                    text,
+                    bound,
+                )));
+            }
+            let Some(id) = id else {
+                return Ok(None);
+            };
             let (Some(t), Some(p)) = (s.listed_thread(id)?, s.project(project)?) else {
                 return anyhow::Ok(None);
             };
@@ -162,6 +297,7 @@ impl ThreadView {
                     let text = terminal_context::pr_summary(&url, &t.title);
                     (ChipKind::PullRequest, pr_label(&url), text, bound)
                 }
+                ContextPick::RepoPr { .. } => return Ok(None),
             }))
         });
         cx.spawn(async move |this, cx| {
@@ -171,7 +307,7 @@ impl ThreadView {
                     if this.push_context(kind, SharedString::from(label), text, bound, cx)
                         && let Some(chip) = this.composer.contexts.last_mut()
                     {
-                        chip.thread = Some(id);
+                        chip.thread = id;
                     }
                 });
             }
