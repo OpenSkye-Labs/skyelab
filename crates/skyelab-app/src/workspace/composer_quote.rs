@@ -67,10 +67,12 @@ impl ThreadView {
         }
     }
 
-    /// Adds `text` as a Quote chip to the composer and focuses the prompt. Blank text adds nothing.
+    /// Adds `text` as a Quote chip to the composer and focuses the prompt. Blank text adds nothing. `source` is the
+    /// text as the timeline draws it, when that differs (a whole markdown reply), for "Go to source".
     pub(in crate::workspace) fn quote_text(
         &mut self,
         text: &str,
+        source: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -78,7 +80,11 @@ impl ThreadView {
             return;
         }
         let text = skyelab_core::terminal_context::clip(text);
-        self.push_context(ChipKind::Quote, label(&text).into(), text, None, cx);
+        if self.push_context(ChipKind::Quote, label(&text).into(), text, None, cx)
+            && let Some(chip) = self.composer.contexts.last_mut()
+        {
+            chip.source = source;
+        }
         self.focus_prompt(window, cx);
     }
 
@@ -92,7 +98,7 @@ impl ThreadView {
             return cx.notify();
         }
         selection::clear(window, cx);
-        self.quote_text(&text, window, cx);
+        self.quote_text(&text, None, window, cx);
     }
 
     /// A quote chip was opened: its comment field, focused, its edits kept on the chip.
@@ -135,25 +141,23 @@ impl ThreadView {
         let Some(c) = self.composer.contexts.iter().find(|c| c.id == id) else {
             return;
         };
-        let needle = source_needle(&c.text);
+        let needle = source_needle(c.source.as_deref().unwrap_or(&c.text));
         self.find_in_thread(&FindInThread, window, cx);
         if let Some(input) = self.timeline.find.input.clone() {
+            // Counted as a new query each time, so a repeat scrolls back to the quote's first match.
+            self.timeline.find.query.clear();
             input.update(cx, |i, cx| i.set_value(&needle, window, cx));
             self.find_query_changed(cx);
         }
     }
 
-    /// The open quote chip's comment field and "Go to source", under its text.
+    /// Quote chip `id`'s comment field and "Go to source", under its open text, when its field is the one open.
     pub(in crate::workspace) fn render_quote_note(
         &self,
-        cx: &mut Context<Self>,
+        id: u64,
+        cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let (id, input, _) = self.composer.extras.quote_note.as_ref()?;
-        let id = *id;
-        self.composer
-            .contexts
-            .iter()
-            .find(|c| c.id == id && c.open)?;
+        let (_, input, _) = (self.composer.extras.quote_note.as_ref()).filter(|n| n.0 == id)?;
         Some(
             h_flex()
                 .gap_1p5()

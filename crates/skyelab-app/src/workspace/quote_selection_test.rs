@@ -87,7 +87,7 @@ fn cite_comment_go_to_source_and_stash(cx: &mut TestAppContext) {
     wait_done(&thread, cx);
     thread.update_in(cx, |t, window, cx| {
         t.prompt.update(cx, |p, cx| p.set_value("", window, cx));
-        t.quote_text("The workspace has four crates", window, cx);
+        t.quote_text("The workspace has four crates", None, window, cx);
     });
     let chip = thread.read_with(cx, |t, _| t.composer.contexts[0].clone());
     let marker = super::composer_inline::context_marker(&chip);

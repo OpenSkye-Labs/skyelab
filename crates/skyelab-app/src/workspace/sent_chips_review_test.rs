@@ -72,6 +72,7 @@ fn a_later_send_never_shows_a_refused_send_chips() {
         label: "Terminal 2".into(),
         text: "error: boom".into(),
         thread: None,
+        comment: String::new(),
     };
     let body = format!("look at {}", marker_of("Terminal 2", 1));
     sent.note("look at it", &body, vec![context]); // refused: never pushed

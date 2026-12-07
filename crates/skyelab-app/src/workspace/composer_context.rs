@@ -53,6 +53,8 @@ pub(crate) struct ContextChip {
     pub thread: Option<i64>,
     /// A quote chip's comment (T3's cite comment), sent right after the quote.
     pub comment: String,
+    /// A quote chip's text as the timeline draws it, when that differs (a whole markdown reply): "Go to source".
+    pub source: Option<String>,
 }
 
 impl ChipKind {
@@ -181,6 +183,7 @@ impl ThreadView {
             bound,
             thread: None,
             comment: String::new(),
+            source: None,
         });
         cx.notify();
         Some(id)
@@ -220,6 +223,7 @@ impl ThreadView {
                     label: super::composer_inline::label_of(&c.chip_label()),
                     text: c.text.clone(),
                     thread: c.thread,
+                    comment: c.comment.trim().to_owned(),
                 })
                 .collect();
             self.sent.note(&full, text.trim(), contexts);
@@ -299,7 +303,6 @@ impl ThreadView {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let note = self.render_quote_note(cx);
         let theme = cx.theme();
         let file = (self.composer.open_file.as_ref())
             .and_then(|n| self.composer.attachments.iter().find(|a| a.name == *n))
@@ -318,11 +321,14 @@ impl ThreadView {
                 (
                     SharedString::from(format!("context-{}", c.id)),
                     c.text.clone(),
+                    Some(c.id),
                 )
             })
-            .chain(file)
-            .map(|(id, text)| {
-                div()
+            .chain(file.map(|(id, text)| (id, text, None)))
+            .flat_map(|(id, text, chip)| {
+                // A quote's comment field sits under its own text, never under another open quote's.
+                let note = chip.and_then(|chip| self.render_quote_note(chip, &*cx));
+                let text = div()
                     .id(id)
                     .debug_selector(|| "composer-chip-text".into())
                     .max_h(px(160.))
@@ -338,7 +344,8 @@ impl ThreadView {
                     .whitespace_normal()
                     .child(terminal_context::clip(&skyelab_core::hidden_text::reveal(
                         &text,
-                    )))
+                    )));
+                std::iter::once(text.into_any_element()).chain(note)
             })
             .collect();
         if open.is_empty() {
@@ -350,7 +357,6 @@ impl ThreadView {
                 .px_3()
                 .pt_3()
                 .children(open)
-                .children(note)
                 .into_any_element(),
         )
     }
