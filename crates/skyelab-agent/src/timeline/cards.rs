@@ -109,6 +109,31 @@ pub fn undelivered(items: &[super::Item], ix: usize) -> bool {
     false
 }
 
+/// Whether divider row `done` ends a turn that finished without answering anything: no text, no tool work, no
+/// question. T3 shows "(empty response)" there. A failed turn says so on its divider instead.
+pub fn empty_reply(items: &[super::Item], done: usize) -> bool {
+    use super::Item;
+    if !matches!(
+        items.get(done),
+        Some(Item::Done {
+            is_error: false,
+            ..
+        })
+    ) {
+        return false;
+    }
+    items[..done]
+        .iter()
+        .rev()
+        .take_while(|i| !matches!(i, Item::Done { .. } | Item::Prompt(_)))
+        .all(|i| {
+            matches!(
+                i,
+                Item::Steer(_) | Item::Thinking { .. } | Item::Notice { .. } | Item::Output { .. }
+            )
+        })
+}
+
 /// The turn divider's text: "Worked for 3m 14s · 12.3k in · 175 out · $0.0421".
 /// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0s".
 pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> String {

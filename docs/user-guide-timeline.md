@@ -40,8 +40,10 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 - A tool row names the file it reads or changes relative to the thread's folder (`src/server.ts`, `~/…` outside
   it); hover it for the full path.
 - Shell commands show as `$ command` with how they ended (`exit 1`, `failed`); click one for its output.
-- Messages and code blocks have copy buttons; under a turn's final reply the copy button sits next to the time the
-  turn ended.
+- Messages and code blocks have copy buttons. Under a reply, Copy, the time the turn ended and Fork show while you
+  hover the reply or Tab onto them; under your own message, its time and Copy show the same way. A long message of
+  yours folds to a few lines with **Show full message** (and **Show less**). A turn that ended without any answer
+  says *(empty response)*.
 - A table in a reply has a copy button under its right edge: **Copy as Markdown**, **Copy as TSV** (pastes into a
   spreadsheet as cells) or **Copy as HTML** (pastes into mail, docs and wikis as a real table; apps that take only
   text get the TSV).

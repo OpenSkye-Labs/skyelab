@@ -265,9 +265,9 @@ fn render_row<V: ItemsView>(
         return div().into_any_element();
     };
     match item {
-        Item::Prompt(text) | Item::Steer(text) => {
-            column(super::timeline_menu::prompt_row(this, ix, key, text, cx))
-        }
+        Item::Prompt(text) | Item::Steer(text) => column(super::timeline_menu::prompt_row(
+            this, ix, key, text, window, cx,
+        )),
         Item::Text(text) => column(super::timeline_menu::reply_row(
             this,
             ix,
@@ -376,8 +376,21 @@ fn render_row<V: ItemsView>(
                 theme.muted_foreground
             };
             let rule = || div().flex_1().h_px().bg(theme.border);
+            // T3's "(empty response)": a turn that answered nothing still says so.
+            let empty = skyelab_agent::timeline::cards::empty_reply(this.items(), ix);
             column(
                 v_flex()
+                    .when(empty, |d| {
+                        d.child(
+                            div()
+                                .debug_selector(|| "empty-response".into())
+                                .px_1()
+                                .pb_2()
+                                .text_size(ui::BODY)
+                                .text_color(theme.muted_foreground)
+                                .child("(empty response)"),
+                        )
+                    })
                     .child(
                         h_flex()
                             .gap_3()

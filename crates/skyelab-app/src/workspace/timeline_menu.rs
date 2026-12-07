@@ -198,6 +198,7 @@ pub(super) fn prompt_row<V: ItemsView>(
     ix: usize,
     key: u64,
     text: &str,
+    window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
     use crate::ui;
@@ -205,23 +206,34 @@ pub(super) fn prompt_row<V: ItemsView>(
     use crate::ui::TestSupportExt as _;
     use crate::ui::v_flex;
     use gpui::relative;
-    let theme = cx.theme();
     let images = this.sent_images(text);
     // Its images draw inside the bubble, so the "Attached:" line drops their names (T3's user message).
     let body = super::thread_find::prompt_body(this, text);
     let named = if body.is_empty() { text } else { &body };
+    // T3 folds a long message to 11rem behind a fade; find opens it so its marks show.
+    let fold_key = format!("prompt:{key}");
+    let long = long_prompt(&body) && this.find_words(ix).is_none();
+    let folded = long && !this.is_expanded(&fold_key);
+    let toggle = long.then(|| fold_toggle(key, folded, fold_key, cx));
+    let shown_text = shown(false, text);
+    let first = super::timeline_text::first_words(&shown_text);
+    let actions = actions(key, window, cx);
+    let theme = cx.theme();
+    let (bubble, muted) = (theme.secondary, theme.muted_foreground);
     v_flex()
         .w_full()
         .items_end()
         .gap_1p5()
+        .group(MESSAGE)
         .child(on_message(
             v_flex()
                 // Named for a screen reader, and AXShowMenu opens its menu (#168), as on the reply.
                 .id(("prompt", key))
                 // A bubble holding image buttons is a group: a label's children aren't reachable.
-                .role(match images {
-                    Some(_) => gpui::accesskit::Role::Group,
-                    None => gpui::accesskit::Role::Label,
+                .role(if images.is_some() || long {
+                    gpui::accesskit::Role::Group
+                } else {
+                    gpui::accesskit::Role::Label
                 })
                 // From the text as drawn: a hidden character shows as its token (#129).
                 .aria_label(format!(
@@ -237,24 +249,105 @@ pub(super) fn prompt_row<V: ItemsView>(
                 .text_size(ui::BODY)
                 .gap_2()
                 .when(!body.is_empty(), |d| {
-                    d.child(super::find_marks::prompt_text(
-                        &body,
-                        this.find_words(ix),
-                        theme.warning,
-                    ))
+                    let words =
+                        super::find_marks::prompt_text(&body, this.find_words(ix), theme.warning);
+                    d.child(
+                        div()
+                            .debug_selector(|| "prompt-clip".into())
+                            .relative()
+                            .when(folded, |d| d.max_h(gpui::rems(11.)).overflow_hidden())
+                            .child(words)
+                            .when(folded, |d| d.child(fade(bubble))),
+                    )
                 })
                 .children(images.map(|images| super::image_viewer::thumbnails(key, images, cx)))
+                .children(toggle)
                 .test_support(),
             false,
             text,
             cx,
         ))
+        .child(
+            actions
+                .debug_selector(|| "prompt-actions".into())
+                .text_color(muted)
+                .children(this.items().sent_at(ix).map(ui::clock))
+                .child(
+                    super::tool_cards::copy(("copy-prompt", key), shown_text)
+                        .accessibility_label(format!("Copy message: {first}")),
+                ),
+        )
         .when(
             this.resend().is_some()
                 && skyelab_agent::timeline::cards::undelivered(this.items(), ix),
             |d| d.child(undelivered(key, text, cx)),
         )
         .into_any_element()
+}
+
+/// The hover group of a message row: its actions show while any of it is hovered.
+const MESSAGE: &str = "message-row";
+
+/// A message's actions row (copy, time, fork), T3's: hidden until its message is hovered or one of its controls has
+/// the keyboard focus (`in_focus` on the tracked handle is GPUI's focus-within). Faded out, never `invisible()`: it
+/// still paints and keeps its accessibility nodes, so a screen reader or agent-desktop presses it without hovering.
+fn actions(key: u64, window: &mut Window, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+    let focus = window
+        .use_keyed_state(("message-actions", key), cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    crate::ui::h_flex()
+        .id(("message-actions", key))
+        .track_focus(&focus)
+        .gap_1()
+        .text_size(crate::ui::META)
+        .opacity(0.)
+        .group_hover(MESSAGE, |s| s.opacity(1.))
+        .in_focus(|s| s.opacity(1.))
+}
+
+/// Whether a prompt is taller than T3's folded height (11rem, about 8 lines in the bubble).
+/// shortcut: estimates wrapping at 80 characters a line, as a row's height isn't known before layout; measure the
+/// laid-out text if folds land visibly off.
+pub(super) fn long_prompt(text: &str) -> bool {
+    let lines = text.lines().map(|l| l.chars().count().div_ceil(80).max(1));
+    lines.sum::<usize>() > 8
+}
+
+/// The fade over a folded prompt's last lines, drawn on the bubble's color.
+fn fade(bg: gpui::Hsla) -> impl IntoElement {
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .h(gpui::rems(1.75))
+        .bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(bg.opacity(0.), 0.),
+            gpui::linear_color_stop(bg, 1.),
+        ))
+}
+
+/// "Show full message" / "Show less" under a long prompt.
+fn fold_toggle<V: ItemsView>(
+    key: u64,
+    folded: bool,
+    fold_key: String,
+    cx: &mut Context<V>,
+) -> impl IntoElement + use<V> {
+    crate::ui::h_flex().justify_end().child(
+        crate::ui::Button::new(("prompt-fold", key))
+            .debug_selector(|| "prompt-fold".into())
+            .xsmall()
+            .ghost()
+            .label(if folded {
+                "Show full message"
+            } else {
+                "Show less"
+            })
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&fold_key, cx))),
+    )
 }
 
 /// How a view sends a prompt again ([`ItemsView::resend`]).
@@ -300,11 +393,12 @@ pub(super) fn reply_row<V: ItemsView>(
 ) -> AnyElement {
     use crate::ui;
     use crate::ui::ActiveTheme as _;
-    use crate::ui::{h_flex, v_flex};
+    use crate::ui::v_flex;
     let key = this.items().key(ix);
     let muted = cx.theme().muted_foreground;
     on_message(
         v_flex()
+            .group(MESSAGE)
             .debug_selector(|| "reply-text".into())
             .px_1()
             .gap_1()
@@ -322,16 +416,10 @@ pub(super) fn reply_row<V: ItemsView>(
                 cx,
             ))
             .child(
-                h_flex()
+                actions(key, window, cx)
                     .debug_selector(|| "message-copy".into())
-                    .gap_1()
-                    .text_size(ui::META)
                     .text_color(muted)
-                    .child(
-                        div()
-                            .opacity(0.6)
-                            .child(super::tool_cards::copy_reply(("copy-msg", key), text)),
-                    )
+                    .child(super::tool_cards::copy_reply(("copy-msg", key), text))
                     .children(reply_at.map(ui::clock))
                     .children(this.fork(ix).map(super::thread_extras::fork::button)),
             ),

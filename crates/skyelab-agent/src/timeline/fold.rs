@@ -20,8 +20,9 @@ pub fn files_key(items: &Items, done: usize) -> String {
 /// The rows a key's toggle changes: a turn's whole fold, or the one row that expands.
 pub fn rows_of(items: &Items, key: &str) -> Option<Range<usize>> {
     let row = |k: &str| k.parse().ok().and_then(|k| items.position(k));
-    if let Some(done) = key.strip_prefix("files:") {
-        return row(done).map(|done| done..done + 1);
+    // A divider's files card and a long prompt's fold each change their own row.
+    if let Some(one) = key.strip_prefix("files:").or(key.strip_prefix("prompt:")) {
+        return row(one).map(|ix| ix..ix + 1);
     }
     match key.strip_prefix("fold:").and_then(row) {
         Some(done) => Some(turn_start(items, done)..done + 1),
