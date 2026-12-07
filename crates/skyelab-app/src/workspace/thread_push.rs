@@ -51,6 +51,7 @@ impl ThreadView {
         if crate::workspace::thread_details::fold_mcp(&mut self.details.mcp, record) {
             cx.notify();
         }
+        self.new_session = super::composer::new_session_after(self.new_session, record);
         let limited = limit_after(self.limited, record);
         if limited != self.limited {
             self.limited = limited;

@@ -50,7 +50,9 @@ const TABLE: &[(Area, &[&str])] = &[
         Area::Composer,
         &[
             "SendPrompt",
-            "SteerPrompt",
+            "SendAlternate",
+            "SendQueuedNow",
+            "EditQueued",
             "AttachFiles",
             "PasteInline",
             "StashPrompt",

@@ -1,5 +1,5 @@
-//! Streaming text meets the composer's queue and steer. A plain Send while text streams waits in the queue (no row
-//! mid-stream) and runs as the next turn; a steered message lands in the running turn, and the reply still shows
+//! Streaming text meets the composer's queue and steer. A queued send (Cmd/Ctrl-Enter under the default Steer) while
+//! text streams waits in the queue (no row mid-stream) and runs as the next turn; a steered message lands in the running turn, and the reply still shows
 //! once.
 
 use super::claude_folded_turns_test::{One, one_view, wait_until};
@@ -37,11 +37,8 @@ fn streaming(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
 fn type_and(one: &One, text: &str, steer: bool, cx: &mut VisualTestContext) {
     one.view.update_in(cx, |v, window, cx| {
         v.prompt.update(cx, |p, cx| p.set_value(text, window, cx));
-        if steer {
-            v.steer_prompt(&super::thread::composer::SteerPrompt, window, cx);
-        } else {
-            v.send_prompt(&super::thread::SendPrompt, window, cx);
-        }
+        use super::thread::composer::Submit;
+        v.submit(if steer { Submit::Steer } else { Submit::Alternate }, window, cx);
     });
 }
 

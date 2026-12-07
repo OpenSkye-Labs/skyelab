@@ -77,7 +77,9 @@ pub(crate) fn should_resume(thread: &Thread, records: &[Record]) -> bool {
     let mut pending_approvals = HashSet::<&str>::new();
     let mut last_prompt: Option<&str> = None;
     let mut completed_after_last_prompt = false;
+    let mut cleared = false;
     for record in records {
+        cleared = super::thread::composer::new_session_after(cleared, record);
         match record {
             Record::Prompt(text) => {
                 pending_approvals.clear();
@@ -99,7 +101,8 @@ pub(crate) fn should_resume(thread: &Thread, records: &[Record]) -> bool {
             _ => {}
         }
     }
-    if !pending_approvals.is_empty() {
+    // `/clear` ended that session and no new one reported in: it must never be resumed.
+    if cleared || !pending_approvals.is_empty() {
         return false;
     }
     if let Some(prompt) = last_prompt

@@ -14,7 +14,7 @@ use super::threads_test::{
 };
 use super::*;
 use crate::workspace::changes_model_test::git;
-use gpui::{AppContext as _, ClipboardItem, Entity, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{ClipboardItem, Entity, Keystroke, TestAppContext, VisualTestContext};
 use skyelab_core::Binding;
 
 const UNDO: &str = if cfg!(target_os = "macos") {

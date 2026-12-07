@@ -297,6 +297,8 @@ pub struct ThreadSettings {
     pub fetch_minutes: u32,
     /// Settings → Chat: when Enter in the composer sends the prompt (T3's send shortcut). App-wide only.
     pub send_shortcut: SendShortcut,
+    /// Settings → Chat: what a send does while a turn runs (T3's follow-up behavior). App-wide only.
+    pub follow_up: FollowUp,
     /// Project folder → its own new-thread defaults over these (Settings' "Applying settings for <project>").
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<PathBuf, crate::thread_defaults::ThreadDefaults>,
@@ -334,6 +336,7 @@ impl Default for ThreadSettings {
             new_worktree: false,
             fetch_minutes: 5,
             send_shortcut: SendShortcut::Enter,
+            follow_up: FollowUp::Steer,
             projects: BTreeMap::new(),
         }
     }
@@ -361,6 +364,17 @@ impl SendShortcut {
             Self::ModEnter => false,
         }
     }
+}
+
+/// What a send does while the agent works; Cmd/Ctrl-Enter does the other. T3's default is Steer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FollowUp {
+    /// Hold it until the turn ends.
+    Queue,
+    /// Send it into the running turn (a provider that can't, and a slash command, still queue).
+    #[default]
+    Steer,
 }
 
 /// Where the main window was, how its right panel was set (logical points), and which page it showed.

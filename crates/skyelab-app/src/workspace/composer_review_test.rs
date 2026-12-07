@@ -102,7 +102,8 @@ pub(super) fn sent(dir: &Path) -> Vec<String> {
 pub(super) fn send(view: &Entity<ThreadView>, text: &'static str, cx: &mut VisualTestContext) {
     view.update_in(cx, |t, window, cx| {
         t.prompt.update(cx, |p, cx| p.set_value(text, window, cx));
-        t.send_prompt(&SendPrompt, window, cx);
+        // Queues behind a running turn under the default follow-up (Steer), as the composer's Cmd/Ctrl-Enter does.
+        t.submit(super::thread::composer::Submit::Alternate, window, cx);
     });
     cx.run_until_parked();
 }

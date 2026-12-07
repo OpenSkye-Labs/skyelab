@@ -1,7 +1,8 @@
 //! Keys in the real composer: which ones reach something above the text field, empty, holding a chip and while
 //! dictating (read-only). The table was recorded on the old kit's composer (main before own UI kit 6c-2), so the
 //! swap to our field must give the same answers. The field's own actions (the old kit's `input::`, our
-//! `text_input::`) and no action at all both read as "-": only what an ancestor took is named. And Paste as text
+//! `text_input::`) and no action at all both read as "-": only what an ancestor took is named. Since #328 the field
+//! passes Cmd-Enter on to the composer's `SendAlternate`, which sends it (the same sends as before). And Paste as text
 //! while dictating ends the dictation, keeping both (lesson 89).
 
 use super::*;
@@ -275,7 +276,7 @@ empty shift-tab skyelab_root::TabPrev "" sent 0
 empty x - "x" sent 0
 empty enter - "" sent 0
 empty shift-enter - "\n" sent 0
-empty cmd-enter - "" sent 0
+empty cmd-enter skyelab::SendAlternate "" sent 0
 chip backspace - "see  now" sent 0
 chip shift-backspace - "see  now" sent 0
 chip delete - "see @a.rsnow" sent 0
@@ -378,5 +379,5 @@ dictating shift-enter - "said" sent 0
 dictating/mod-enter enter - "said" sent 0
 dictating/mod-enter shift-enter - "said" sent 0
 dictating enter - "said" sent 0
-dictating cmd-enter - "" sent 1
+dictating cmd-enter skyelab::SendAlternate "" sent 1
 "#;

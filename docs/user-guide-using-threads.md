@@ -56,7 +56,10 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   one inserts a reference such as `model:claude/sonnet` into the prompt, for the agent to read (to name a model for
   a thread it delegates, say). It doesn't change the thread's own model; the model chip does that.
 - **`/`** at the start lists commands: SkyeLab's own (`/side`, below; `/model` opens the model picker; `/plan` and
-  `/default` switch the thread to Plan or Ask; these three run in the composer and send nothing), the CLI's own (`/compact`, `/context`, `/cost`, `/init`, `/review`, …), your
+  `/default` switch the thread to Plan or Ask; `/clear` starts a new agent session in the same thread, under its
+  own account, with earlier messages kept above a **New session** divider; these run in the composer and send
+  nothing), the CLI's own (`/compact`, `/context`, `/cost`, `/goal <condition>` to keep Claude working across turns
+  until it holds, `/init`, `/review`, …), your
   account's `commands/` folder (in its config dir) and the project's `.claude/commands/`. SkyeLab starts Claude
   with only your user settings, so a project command may not run. Codex has no slash commands.
 - **`$`** lists your account's skills (`skills/<name>/SKILL.md` in its config dir). Picking one inserts `/name` for
@@ -107,9 +110,16 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>↩</kbd> to pick, <kbd>⌘1</kbd>–<kbd>⌘9</kbd> (Ctrl elsewhere) to pick the
   Nth model, <kbd>Esc</kbd> to close. A pick is kept on the thread and becomes the project's default for new threads. A running Claude agent switches
   model from the next message; a new effort applies the next time it starts.
-- **While the agent works**, Send queues the message instead: it shows above the composer with **Sends when the
-  agent finishes**, and goes as soon as the turn ends, in order. **Steer** on a queued message, or
-  <kbd>⇧⌘↩</kbd> while typing, sends it into the running turn now (it stays part of that turn, inside its fold). A `/command` always waits for the turn to end.
+- **While the agent works**, Send does what **Settings → Chat → Follow-up behavior** says: **Steer** (the default,
+  as in T3 Code) sends the message into the running turn now (it stays part of that turn, inside its fold), and
+  **Queue** holds it for when the turn ends. <kbd>⌘↩</kbd> (<kbd>Ctrl+↩</kbd>) does the other one; when your send
+  shortcut already needs <kbd>⌘↩</kbd>, add <kbd>⇧</kbd>. Cursor and Antigravity can't steer, so they always queue, and a `/command`
+  always waits for the turn to end. A queued message shows above the composer with **Sends when the agent
+  finishes**, and goes as soon as the turn ends, in order. On it, **Send now** sends it into the running turn (a
+  queued `/command` moves to the front instead), **Edit** puts it back in the composer (a draft there goes to the
+  prompt stash first) and **×** removes it. <kbd>⇧⌘↩</kbd> (<kbd>Ctrl+Shift+↩</kbd>; on macOS also <kbd>⌃↩</kbd>)
+  sends the oldest queued message now, and <kbd>⌥↑</kbd> (<kbd>Alt+↑</kbd>) at the start of the composer edits the
+  newest. Stopping the agent pauses the queue: **Resume** above it (or sending a new message) continues it.
   Messages from another device or another agent are sent at once, as before.
 - **When the composer is narrow** (the right panel open), the permission chip shows only its icon and the model chip
   only the model.

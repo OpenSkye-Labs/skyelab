@@ -10,8 +10,7 @@ use crate::workspace::thread_extras::prefs;
 use gpui::{AnyElement, Context, div, prelude::*};
 use skyelab_agent::{CLAUDE_EFFORTS, CLAUDE_MODELS, Mode};
 use skyelab_core::thread_defaults::ThreadField;
-use skyelab_core::{DiffSettings, Provider, SendShortcut, ThreadSettings};
-use std::rc::Rc;
+use skyelab_core::{DiffSettings, Provider, ThreadSettings};
 
 /// The permission modes a new thread may start in, in the composer's order. Unset shows the first: Ask, the default.
 pub(super) fn mode_options() -> Vec<(Option<String>, String)> {
@@ -269,13 +268,23 @@ impl Settings {
                 })),
             cx,
         )];
-        let composer = [setting(
-            true,
-            "Send shortcut",
-            "Choose when Enter sends a prompt or inserts a new line. Shift+Enter always inserts one.",
-            self.send_shortcut_choice(t.send_shortcut, cx),
-            cx,
-        )];
+        let composer = [
+            setting(
+                true,
+                "Send shortcut",
+                "Choose when Enter sends a prompt or inserts a new line. Shift+Enter always inserts one.",
+                self.send_shortcut_choice(t.send_shortcut, cx),
+                cx,
+            ),
+            setting(
+                true,
+                "Follow-up behavior",
+                "What a message sent while the agent works does: queue it for after the turn, or steer the turn with it. \
+             Cmd/Ctrl+Enter does the other.",
+                self.follow_up_choice(t.follow_up, cx),
+                cx,
+            ),
+        ];
         v_flex()
             .gap_8()
             .child(section(
@@ -317,38 +326,6 @@ impl Settings {
                 ))
             })
             .into_any_element()
-    }
-
-    /// Settings → Chat's send shortcut menu (T3's three choices).
-    fn send_shortcut_choice(&self, now: SendShortcut, cx: &Context<Self>) -> AnyElement {
-        let m = if cfg!(target_os = "macos") {
-            "⌘"
-        } else {
-            "Ctrl"
-        };
-        let choices = [
-            (SendShortcut::Enter, "Enter".to_owned()),
-            (
-                SendShortcut::ModEnterMultiline,
-                format!("{m} + Enter for multiline prompts"),
-            ),
-            (SendShortcut::ModEnter, format!("{m} + Enter always")),
-        ];
-        let key = |v: SendShortcut| Some(format!("{v:?}"));
-        let label = choices
-            .iter()
-            .find(|(v, _)| *v == now)
-            .map(|(_, l)| l.clone())
-            .unwrap_or_default();
-        let options = choices.iter().map(|(v, l)| (key(*v), l.clone())).collect();
-        let pick: super::project_scope::Pick = Rc::new(move |this, picked, cx| {
-            if let Some((v, _)) = choices.iter().find(|(v, _)| key(*v) == picked) {
-                let v = *v;
-                this.set_threads(move |t| t.send_shortcut = v, cx);
-            }
-        });
-        let shown = ("Send shortcut", label);
-        self.dropdown("chat-send-shortcut", shown, key(now), options, pick, cx)
     }
 
     pub(super) fn render_diffs(&self, cx: &mut Context<Self>) -> AnyElement {
