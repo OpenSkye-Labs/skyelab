@@ -51,6 +51,10 @@ pub(crate) struct ContextChip {
     pub bound: Option<(String, std::path::PathBuf)>,
     /// A thread or PR chip's thread, whose sidebar card shows on hover.
     pub thread: Option<i64>,
+    /// A quote chip's comment (T3's cite comment), sent right after the quote.
+    pub comment: String,
+    /// A quote chip's text as the timeline draws it, when that differs (a whole markdown reply): "Go to source".
+    pub source: Option<String>,
 }
 
 impl ChipKind {
@@ -178,6 +182,8 @@ impl ThreadView {
             open: false,
             bound,
             thread: None,
+            comment: String::new(),
+            source: None,
         });
         cx.notify();
         Some(id)
@@ -217,6 +223,7 @@ impl ThreadView {
                     label: super::composer_inline::label_of(&c.chip_label()),
                     text: c.text.clone(),
                     thread: c.thread,
+                    comment: c.comment.trim().to_owned(),
                 })
                 .collect();
             self.sent.note(&full, text.trim(), contexts);
@@ -281,7 +288,10 @@ impl ThreadView {
         // T3 sends a quote where it sits in the prompt; ours sit before the question about them.
         let mut parts: Vec<String> = quotes
             .iter()
-            .map(|q| terminal_context::quoted(&q.text))
+            .map(|q| match q.comment.trim() {
+                "" => terminal_context::quoted(&q.text),
+                note => format!("{}\n\n{note}", terminal_context::quoted(&q.text)),
+            })
             .collect();
         parts.push(body);
         parts.retain(|p| !p.is_empty());
@@ -311,11 +321,14 @@ impl ThreadView {
                 (
                     SharedString::from(format!("context-{}", c.id)),
                     c.text.clone(),
+                    Some(c.id),
                 )
             })
-            .chain(file)
-            .map(|(id, text)| {
-                div()
+            .chain(file.map(|(id, text)| (id, text, None)))
+            .flat_map(|(id, text, chip)| {
+                // A quote's comment field sits under its own text, never under another open quote's.
+                let note = chip.and_then(|chip| self.render_quote_note(chip, &*cx));
+                let text = div()
                     .id(id)
                     .debug_selector(|| "composer-chip-text".into())
                     .max_h(px(160.))
@@ -331,7 +344,8 @@ impl ThreadView {
                     .whitespace_normal()
                     .child(terminal_context::clip(&skyelab_core::hidden_text::reveal(
                         &text,
-                    )))
+                    )));
+                std::iter::once(text.into_any_element()).chain(note)
             })
             .collect();
         if open.is_empty() {

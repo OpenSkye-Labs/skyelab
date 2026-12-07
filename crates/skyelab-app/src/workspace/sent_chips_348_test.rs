@@ -101,6 +101,7 @@ fn a_removed_queued_send_never_pushes_out_a_queued_ones_chips() {
             label: "Terminal 2".into(),
             text: "error: boom".into(),
             thread: None,
+            comment: String::new(),
         };
         sent.note(text, &format!("look {}", marker_of("Terminal 2", 1)), vec![context]);
     };

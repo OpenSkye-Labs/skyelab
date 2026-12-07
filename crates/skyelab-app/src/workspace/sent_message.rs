@@ -31,6 +31,9 @@ pub(crate) struct SentContext {
     /// A thread or pull request chip's thread, which a click opens.
     #[serde(default)]
     pub thread: Option<i64>,
+    /// A quote's comment, sent right after it.
+    #[serde(default)]
+    pub comment: String,
 }
 
 /// What a send keeps besides its text: the store's `sent_messages.meta`.
@@ -294,7 +297,7 @@ pub(super) fn body(sent: Option<&SentMessage>, text: &str) -> String {
 pub(super) struct Chip {
     kind: Option<ChipKind>,
     pub(super) label: String,
-    text: Option<String>,
+    pub(super) text: Option<String>,
     thread: Option<i64>,
 }
 
@@ -305,7 +308,11 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
-        text: Some(c.text.clone()),
+        // A quote's comment shows under the quoted text, as the agent got it.
+        text: Some(match c.comment.as_str() {
+            "" => c.text.clone(),
+            note => format!("{}\n\nComment: {note}", c.text),
+        }),
         thread: c.thread,
     });
     // Each image draws as its thumbnail: one name per image is left out, so a file sharing its name keeps its chip.

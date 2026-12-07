@@ -351,12 +351,14 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let mut quote = None;
         if let Some(c) = self
             .composer
             .contexts
             .iter_mut()
             .find(|c| context_marker(c) == marker)
         {
+            quote = (c.kind == ChipKind::Quote && !c.open).then_some(c.id);
             match (c.kind, c.thread) {
                 (ChipKind::Thread | ChipKind::PullRequest, Some(id)) => {
                     let open = Box::new(crate::workspace::OpenThread { id });
@@ -376,6 +378,9 @@ impl ThreadView {
             let name = Some(a.name.clone());
             let open = &mut self.composer.open_file;
             *open = if *open == name { None } else { name };
+        }
+        if let Some(id) = quote {
+            self.edit_quote_note(id, window, cx);
         }
         cx.notify();
     }

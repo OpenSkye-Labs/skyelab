@@ -307,6 +307,8 @@ done
                 open: false,
                 bound: None,
                 thread: None,
+                comment: String::new(),
+                source: None,
             });
             t.resume_queue(window, cx);
             assert!(!t.composer.queue.paused);

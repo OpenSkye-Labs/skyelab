@@ -26,6 +26,9 @@ mod composer_restore_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "composer_review_test.rs"]
 mod composer_review_test;
+#[cfg(all(test, unix))] // the fake agents are shell scripts
+#[path = "cite_review_test.rs"]
+mod cite_review_test;
 #[cfg(all(test, unix))]
 #[path = "composer_swap_test.rs"]
 mod composer_swap_test;
@@ -35,6 +38,12 @@ mod context_chips_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "live_rebind_test.rs"]
 mod live_rebind_test;
+#[cfg(all(test, unix))] // the fake agents and gh are shell scripts
+#[path = "mentions_test.rs"]
+mod mentions_test;
+#[cfg(all(test, unix))] // the fake agents and gh are shell scripts
+#[path = "mentions_review_test.rs"]
+mod mentions_review_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "model_picker_keys_test.rs"]
 mod model_picker_keys_test;

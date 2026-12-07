@@ -1,4 +1,4 @@
-//! The composer's `@` files and models, `/` commands, `$` skills and `#` threads-and-PRs menus: when one opens, what it lists, and the order.
+//! The composer's `@` files, models, threads and projects, `/` commands, `$` skills and `#` threads-and-PRs menus: when one opens, what it lists, and the order.
 //! No GPUI here, so it is tested without a window.
 
 use skyelab_core::Provider;
@@ -73,11 +73,18 @@ pub(crate) struct MenuItem {
     pub model: Option<String>,
 }
 
-/// What a `#` row adds: a thread's gist, or the pull request linked to a thread (both by thread id).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a `#` (or `@` thread) row adds: a thread's gist, the pull request linked to a thread (both by thread id), or
+/// one of the repo's open pull requests as the account's gh listed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ContextPick {
     Thread(i64),
     Pr(i64),
+    /// `account` is the one whose gh listed it: a pick under any other account is refused.
+    RepoPr {
+        number: u64,
+        url: String,
+        account: String,
+    },
 }
 
 /// The rows matching `query`, best first, at most [`MAX_ROWS`]. A match is the query's characters in order

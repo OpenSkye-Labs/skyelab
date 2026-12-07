@@ -53,6 +53,9 @@ struct Chip {
     text: String,
     /// Checked again on restore (`push_context`), so a rebind since keeps another account's thread out.
     bound: Option<(String, PathBuf)>,
+    /// A quote's comment.
+    #[serde(default)]
+    comment: String,
 }
 
 impl Stashed {
@@ -198,6 +201,7 @@ impl ThreadView {
                     label: c.label.to_string(),
                     text: c.text,
                     bound: c.bound,
+                    comment: c.comment,
                 })
                 .collect(),
             account,
@@ -338,7 +342,11 @@ impl ThreadView {
         for c in stashed.chips {
             let bound = c.bound.is_some();
             let added = self.add_context(c.kind, c.label.clone().into(), c.text, c.bound, cx);
-            let new = added.and_then(|id| self.composer.contexts.iter().find(|c| c.id == id));
+            let new = added.and_then(|id| self.composer.contexts.iter_mut().find(|c| c.id == id));
+            let new = new.map(|n| {
+                n.comment = c.comment;
+                &*n
+            });
             let new = new.map(context_marker).unwrap_or_default();
             match c.id {
                 Some(id) => ids.push((id.to_string(), new)),
