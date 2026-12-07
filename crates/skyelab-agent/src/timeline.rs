@@ -457,8 +457,14 @@ fn live(items: &[Item], kind: DeltaKind) -> Option<usize> {
         .map(|(ix, _)| ix)
 }
 
-/// Dates the last turn divider, if `apply` just added it: `at_ms` is the event's time (now, for a live one).
-pub fn stamp_done(items: &mut [Item], at_ms: i64) {
+/// Dates the last row, if `apply` just added it: a turn divider's end, or when a prompt or steer was sent
+/// ([`Items::sent_at`]). `at_ms` is the event's time (now, for a live one).
+pub fn stamp_done(items: &mut Items, at_ms: i64) {
+    if let Some(last) = items.len().checked_sub(1)
+        && matches!(items[last], Item::Prompt(_) | Item::Steer(_))
+    {
+        items.date(last, at_ms);
+    }
     if let Some(Item::Done {
         at_ms: at @ None, ..
     }) = items.last_mut()

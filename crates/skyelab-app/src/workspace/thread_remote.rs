@@ -324,7 +324,7 @@ impl ThreadView {
             self.error = Some(format!("{} events couldn't be read", link.skipped).into());
             return cx.notify();
         };
-        self.push(&record, cx);
+        self.push_dated(&record, event.created_at, cx);
         let link = self.remote.as_mut().expect("set above");
         match &record {
             // A prompt older than this view with no result yet: its turn ended there without one, unless the row

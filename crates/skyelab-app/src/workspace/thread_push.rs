@@ -8,6 +8,16 @@ use gpui::Context;
 
 impl ThreadView {
     pub(in crate::workspace) fn push(&mut self, record: &Record, cx: &mut Context<Self>) {
+        self.push_dated(record, crate::ui::now_ms(), cx);
+    }
+
+    /// Pushes a record made at `at_ms`: another machine's event keeps its own time, not when it got here.
+    pub(in crate::workspace) fn push_dated(
+        &mut self,
+        record: &Record,
+        at_ms: i64,
+        cx: &mut Context<Self>,
+    ) {
         if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
             self.report_edits(content);
         }
@@ -57,7 +67,7 @@ impl ThreadView {
                 let now = Appeared::now(cx);
                 self.appeared = Some(arrived_from(self.appeared, old, record, now));
             }
-            stamp_done(&mut self.items, crate::ui::now_ms());
+            stamp_done(&mut self.items, at_ms);
             self.pause_while_asked();
             self.find_rows_changed();
             let rows = (first..old, self.items.len() - first);
