@@ -32,8 +32,8 @@ In an empty composer, <kbd>↑</kbd> shows this thread's last prompt; <kbd>↑</
 walks forward and ends at an empty composer. In a prompt with several lines, the arrows move the caret first, so you
 can still edit it. Text you typed yourself is never replaced; the keys move the caret as usual. Files attached to an
 earlier prompt aren't brought back. Its context chips (terminal output, threads, quotes and the rest) come back as
-chips, checked against the composer's account again, for prompts sent since SkyeLab started; an older prompt comes
-back as the text it sent.
+chips, checked against the composer's account again, for the latest 50 prompts with chips this thread sent since
+SkyeLab started. Any other prompt comes back as the text it sent, its chips' content included as plain text.
 
 ## Suggested next prompt (Labs)
 
@@ -110,7 +110,9 @@ the message in the fork's composer. The original thread is not changed. You pick
 - **Revert files too**: puts the files back as they were before the message, your own edits since included, with the
   Changes tab's checkpoint rewind; the confirm lists every file it restores or deletes. It isn't offered when there is
   no checkpoint from before the message, when the thread's turns and checkpoints don't line up (turns from before
-  checkpoints began), or when another thread worked in the folder since.
+  checkpoints began, a turn that ended without finishing, such as a crash or a missing session's retry, or a message
+  a fork copied from its source), or when another thread worked in the folder since. While the files are put back, a
+  message sent in that folder (in the new fork too) waits until they are done.
 
 It is refused while the thread runs a turn, and when the thread's account may no longer run in the folder (nothing is
 forked and no file changes).
