@@ -111,7 +111,9 @@ pub fn row_lines(item: &Item, open: bool) -> Vec<String> {
             ))],
             None => vec![clip(&format!("{}: {}", a.tool, a.summary))],
         },
-        Item::Interrupted => vec!["Interrupted".into()],
+        Item::Interrupted => vec!["— Run interrupted —".into()],
+        // The desktop's centered lifecycle pill, in the same words.
+        Item::Divider(d) => vec![format!("— {} —", d.label())],
         Item::Output { text, .. } => {
             let mut out = vec![
                 if open {

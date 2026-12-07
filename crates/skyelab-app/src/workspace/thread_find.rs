@@ -115,7 +115,7 @@ pub fn text_of(item: &Item) -> String {
             .join("\n"),
         Item::Approval(a) => format!("{} {}", a.tool, a.input),
         Item::Done { error, .. } => error.clone().unwrap_or_default(),
-        Item::Limit { .. } | Item::Interrupted => String::new(),
+        Item::Limit { .. } | Item::Interrupted | Item::Divider(_) => String::new(),
     }
 }
 

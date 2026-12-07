@@ -256,6 +256,13 @@ impl ItemsView for ThreadView {
     fn items(&self) -> &super::super::thread_model::Items {
         &self.items
     }
+    fn retry(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
+        (!self.read_only && !self.turn_running()).then_some(|this, text, window, cx| {
+            if let Err(why) = this.submit_remote(text, window, cx) {
+                this.show_error(anyhow::anyhow!(why), cx);
+            }
+        })
+    }
     fn resend(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
         if self.remote.is_some() {
             return None;
