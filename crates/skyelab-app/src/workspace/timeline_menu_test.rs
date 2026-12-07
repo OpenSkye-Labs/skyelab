@@ -90,9 +90,12 @@ fn timeline_menu_right_click_reply_copies_and_quotes(cx: &mut TestAppContext) {
         .expect("quote chip added");
     assert_eq!(chip.kind, ChipKind::Quote);
     assert!(chip.text.contains("Summary"));
-    let sent = thread.read_with(cx, |t, _| t.with_contexts("why?", false));
+    // The chip went in at the caret; a question typed after it.
+    let sent = thread.read_with(cx, |t, cx| {
+        t.with_contexts(&format!("{} why?", t.prompt.read(cx).value().trim()), false)
+    });
     assert!(sent.starts_with("> "), "markdown quote prefix: {sent}");
-    assert!(sent.ends_with("\n\nwhy?"), "quote before text: {sent}");
+    assert!(sent.ends_with(" why?"), "quote before text: {sent}");
 }
 
 #[gpui::test]

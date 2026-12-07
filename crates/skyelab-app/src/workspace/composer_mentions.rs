@@ -94,9 +94,16 @@ fn label(word: &str, kind: Kind, model_name: &dyn Fn(&str, &str) -> String) -> S
 pub(in crate::workspace) fn sync(
     prompt: &Entity<TextInput>,
     model_name: &dyn Fn(&str, &str) -> String,
+    chips: &[super::composer_inline::ChipInfo],
     cx: &mut App,
 ) {
     let text = prompt.read(cx).value();
+    // Context and file chips first: a hidden character or a mention is never found inside one.
+    let (chips, keep) = super::composer_inline::tokens(&text, chips, prompt.read(cx).tokens());
+    if let Some(keep) = keep {
+        // Refused only mid-composition or around the selection: the next change catches up.
+        let _ = prompt.update(cx, |p, cx| p.set_tokens(keep, cx));
+    }
     // Hidden characters first, so one inside a mention keeps its token and the mention stays text (#211: Up brought
     // back a sent prompt with its zero-width space invisible again).
     let hidden = text
@@ -114,7 +121,7 @@ pub(in crate::workspace) fn sync(
             Token::new(word.to_owned()).with_label(label(word, k, model_name)),
         )
     });
-    let found: Vec<_> = hidden.chain(mentions).collect();
+    let found: Vec<_> = chips.into_iter().chain(hidden).chain(mentions).collect();
     prompt.update(cx, |p, cx| p.merge_tokens(found, cx));
 }
 
@@ -190,7 +197,10 @@ impl crate::workspace::thread::ThreadView {
     pub(in crate::workspace) fn sync_chips(&mut self, cx: &mut gpui::Context<Self>) {
         let prompt = self.prompt.clone();
         let this = &*self;
-        sync(&prompt, &|p, id| this.mention_model_name(p, id), cx);
+        let chips = this.chip_infos();
+        sync(&prompt, &|p, id| this.mention_model_name(p, id), &chips, cx);
+        let text = self.prompt.read(cx).value();
+        self.note_chip_files(&text);
     }
 
     /// Puts `text` in the prompt (its undo history goes), with its mentions as chips and the caret at the start, so

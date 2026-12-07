@@ -134,10 +134,10 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
                 == Some("sibling".into())
         })
     });
-    assert_eq!(
-        thread.read_with(cx, |t, cx| t.prompt.read(cx).value()),
-        "",
-        "the # token goes"
+    let prompt = thread.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string());
+    assert!(
+        prompt.starts_with("[sibling](skyelab-context:") && !prompt.contains('#'),
+        "the # token gives way to the chip: {prompt:?}"
     );
 
     // The PR chip too; then the project folder is rebound to the other account: both chips go, and none is sent.
@@ -194,7 +194,7 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
     assert_eq!(
         sent.as_deref(),
         Some(
-            "fix it\n\nContext from the thread \"sibling\":\n```text\nTitle: sibling\nLast reply:\nreply of sibling\n```"
+            "sibling fix it\n\nContext from the thread \"sibling\":\n```text\nTitle: sibling\nLast reply:\nreply of sibling\n```"
         )
     );
 }

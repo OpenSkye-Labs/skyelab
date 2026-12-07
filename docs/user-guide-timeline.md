@@ -44,8 +44,10 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 - A tool row names the file it reads or changes relative to the thread's folder (`src/server.ts`, `~/…` outside
   it); hover it for the full path.
 - Shell commands show as `$ command` with how they ended (`exit 1`, `failed`); click one for its output.
-- Messages and code blocks have copy buttons; under a turn's final reply the copy button sits next to the time the
-  turn ended.
+- Messages and code blocks have copy buttons. Under a reply, Copy, the time the turn ended and Fork show while you
+  hover the reply or Tab onto them; under your own message, its time and Copy show the same way. A long message of
+  yours folds to a few lines with **Show full message** (and **Show less**). A turn that ended without any answer
+  says *(empty response)*.
 - A code block's header names its file when the fence gives one (` ```rust src/main.rs ` or `title="…"`), else its
   language. **Wrap lines** (on by default) turns wrapping off for that block: long lines then stay on one row and the
   block scrolls sideways.

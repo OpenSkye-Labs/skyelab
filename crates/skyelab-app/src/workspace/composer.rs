@@ -27,6 +27,11 @@ mod composer_footer_end;
 mod composer_footer_fit;
 #[path = "composer_footer_more.rs"]
 mod composer_footer_more;
+#[path = "composer_inline.rs"]
+pub(in crate::workspace) mod composer_inline;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "composer_inline_test.rs"]
+mod composer_inline_test;
 #[path = "composer_keys.rs"]
 mod composer_keys;
 #[cfg(test)]
@@ -199,7 +204,13 @@ impl ThreadView {
                     "composer-prompt"
                 })
                 .read_only(self.composer.dictation.active())
-                .token(|token, _, cx| composer_mentions::chip(token, cx))
+                .token({
+                    let view = view.clone();
+                    move |token, _, cx| {
+                        composer_inline::chip(token, &view, cx)
+                            .unwrap_or_else(|| composer_mentions::chip(token, cx))
+                    }
+                })
                 .on_paste(move |item, window, cx| {
                     view.update(cx, |this, cx| this.paste(item, window, cx))
                         .unwrap_or(false)
@@ -368,9 +379,8 @@ impl ThreadView {
     /// once pressed); and Force stop beside it when an interrupt went unanswered.
     fn render_primary(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let running = self.turn_running();
-        let empty = self.prompt.read(cx).value().trim().is_empty()
-            && self.composer.attachments.is_empty()
-            && self.composer.contexts.is_empty();
+        let empty =
+            self.prompt.read(cx).value().trim().is_empty() && self.composer.attachments.is_empty();
         let round = px(16.);
         let mut out = Vec::new();
         // A docked question: Next or Submit, with Interrupt beside it while the turn waits (T3's).

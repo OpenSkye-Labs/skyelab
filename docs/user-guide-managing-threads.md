@@ -89,8 +89,8 @@ such as vim or htop uses the mouse, clicks and the wheel go to it; hold <kbd>Shi
 <kbd>⌘</kbd> (<kbd>Ctrl</kbd>) over a link to underline it and click to open it: `http` and `https` addresses open in
 your browser (no other kind ever does), and a file path jumps to that file in an open Changes tab that lists it.
 Relative paths are read from the folder the terminal started in. To ask the agent about some output, select it and
-press <kbd>⌘L</kbd> (<kbd>Ctrl+Shift+L</kbd>) or right-click and pick **Add to prompt**: it shows above the prompt
-of the thread on screen as a chip (click it to read the text, × to drop it) and is sent after your message as a
+press <kbd>⌘L</kbd> (<kbd>Ctrl+Shift+L</kbd>) or right-click and pick **Add to prompt**: it goes into the prompt of
+the thread on screen as a chip at the caret (click it to read the text, <kbd>Backspace</kbd> to drop it) and is sent after your message as a
 code block, up to 20,000 characters.
 
 ## Settle and snooze

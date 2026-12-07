@@ -32,8 +32,9 @@ fn stashed_quote_comes_back_in_another_accounts_thread(cx: &mut gpui::TestAppCon
             None,
             cx,
         );
-        t.stash_prompt(&StashPrompt, window, cx);
     });
+    cx.run_until_parked(); // the chip's marker goes in at the caret
+    acme.update_in(cx, |t, window, cx| t.stash_prompt(&StashPrompt, window, cx));
     let stored = || {
         (store.lock().expect("lock"))
             .drafts_with_prefix("stash:")
@@ -51,12 +52,12 @@ fn stashed_quote_comes_back_in_another_accounts_thread(cx: &mut gpui::TestAppCon
     wait_until(cx, "restored", |_| stored().is_empty());
     cx.run_until_parked();
     let (text, sent) = beta.read_with(cx, |t, cx| {
-        (
-            t.prompt.read(cx).value().to_string(),
-            t.with_contexts("go", false),
-        )
+        (t.prompt.read(cx).value().to_string(), t.sent_now(cx))
     });
-    assert_eq!(text, "ask", "the typed text comes back");
+    assert!(
+        text.starts_with("ask [acme](skyelab-context:"),
+        "the typed text and its chip come back: {text:?}"
+    );
     assert!(
         sent.contains("ACME_ONLY_TEXT"),
         "the quote comes back: {sent:?}"

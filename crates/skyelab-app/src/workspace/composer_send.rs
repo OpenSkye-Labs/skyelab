@@ -126,6 +126,9 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Called after each `set_value` that clears the prompt (it emits no Change): the cleared chips aren't deleted
+        // ones, so their files stay.
+        self.renote_chip_files(cx);
         if self.composer.restore.is_none()
             || !self.prompt.read(cx).value().is_empty()
             || !self.composer.attachments.is_empty()
@@ -189,7 +192,7 @@ impl ThreadView {
         let text = self.prompt.read(cx).value().trim().to_string();
         let has_files = match external {
             true => !self.composer.external_attachments.is_empty(),
-            false => !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty()),
+            false => !self.composer.attachments.is_empty(), // a live chip is in the text
         };
         if (text.is_empty() && !has_files) || self.read_only || self.starting {
             return;
@@ -213,7 +216,8 @@ impl ThreadView {
             self.restore_draft(window, cx); // set_value emits no Change
             use crate::workspace::side_chat::SideAsk;
             return cx.emit(crate::workspace::thread::ThreadViewEvent::Side(
-                SideAsk::New(question),
+                // Chips stay with this composer; the side chat reads their names.
+                SideAsk::New(question.map(|q| super::composer_inline::unmarked(&q, false))),
             ));
         }
         // Over the provider's limit: refused here, with the text kept, rather than by the agent mid-turn.
@@ -258,9 +262,9 @@ impl ThreadView {
         if self.session.is_none()
             && let Some(thread) = self.thread.clone()
         {
-            let attachments = self.take_attachments(external);
             let contexts = self.composer.contexts.clone();
-            let text = self.take_contexts(text, external);
+            let text = self.take_contexts(text, external); // before the files: their chips read as their names
+            let attachments = self.take_attachments(external);
             self.resume(text, attachments, thread, resolved, window, cx);
             if self.resume_refused.is_some() && !external {
                 self.composer.contexts = contexts; // kept with the unsent text
@@ -332,8 +336,8 @@ impl ThreadView {
         if self.comparing() && !external {
             return cx.emit(super::thread::ThreadViewEvent::Compare(Box::new(account)));
         }
+        let text = self.take_contexts(text, external); // before the files: their chips read as their names
         let attachments = self.take_attachments(external);
-        let text = self.take_contexts(text, external);
         self.launch(text, attachments, account, None, window, cx);
     }
 

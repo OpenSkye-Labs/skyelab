@@ -78,16 +78,18 @@ pub(crate) struct Composer {
     pub external_attachments: Vec<Attachment>,
     /// The image chips' thumbnails, decoded once through the shared gate (`composer_attach.rs`).
     pub thumbs: super::composer_chips::Thumbs,
-    /// Terminal output added with "Add to prompt", sent after the text.
+    /// Context chips, inline in the prompt (`composer_inline.rs`).
     pub contexts: Vec<super::composer_context::ContextChip>,
-    /// The next excerpt chip's id: never reused, so no chip inherits another's element state.
-    pub next_context: u64,
+    /// Files with a chip in the prompt at the last sync.
+    pub chip_files: Vec<String>,
+    /// The file whose chip was clicked: its text shows.
+    pub open_file: Option<String>,
     /// Comments on the Changes tab's diff, until they are sent here as a chip.
     pub review: crate::workspace::diff_comments::DiffComments,
     pub queue: Queue,
     /// The prompt stash's list is open, with this row highlighted (`composer_stash.rs`).
     pub stash_open: Option<usize>,
-    /// Text selected in the timeline and where the mouse came up: the floating Quote button (`composer_quote.rs`).
+    /// Timeline text selected and where the mouse came up: the Quote button (`composer_quote.rs`).
     pub quote: Option<(gpui::Point<gpui::Pixels>, String)>,
     pub menu: Option<Menu>,
     /// The model picker, while open (`composer_picker_keys.rs`).
@@ -120,9 +122,9 @@ pub(crate) struct Composer {
     pub notice: Option<SharedString>,
     /// Why the last attach was refused, and the timer that clears it (`composer_attach.rs`).
     pub attach_error: Option<(SharedString, gpui::Task<()>)>,
-    /// Pasted images still converting, counted into the next paste's `pasted-N` name so two never share one.
+    /// Pasted images still converting, counted into the next `pasted-N` name so none repeat.
     pub converting: usize,
-    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set (the dock's or the idle one).
+    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set.
     pub dock_collapsed: Option<String>,
     pub dock_placeholder: Option<&'static str>,
     /// The docked question whose answers were sent (a second Submit waits).
@@ -250,6 +252,7 @@ impl ThreadView {
 
     /// The prompt changed: open, narrow or close the menu its cursor's word asks for.
     pub(in crate::workspace) fn prompt_changed(&mut self, cx: &mut Context<Self>) {
+        self.drop_unchipped_files(cx);
         self.sync_chips(cx);
         let (text, cursor, chips) = {
             let p = self.prompt.read(cx);

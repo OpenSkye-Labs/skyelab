@@ -14,6 +14,8 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 pub struct Items {
     items: Vec<Item>,
     keys: Vec<u64>,
+    /// When a prompt or steer was sent (ms since the epoch), by row key: [`super::stamp_done`] sets it.
+    sent: std::collections::HashMap<u64, i64>,
 }
 
 impl Items {
@@ -36,6 +38,17 @@ impl Items {
     /// Row `ix`'s key; 0 (no row has it) past the end.
     pub fn key(&self, ix: usize) -> u64 {
         self.keys.get(ix).copied().unwrap_or(0)
+    }
+
+    /// When row `ix` (a prompt or steer) was sent, once dated.
+    pub fn sent_at(&self, ix: usize) -> Option<i64> {
+        self.sent.get(&self.key(ix)).copied()
+    }
+
+    /// Dates row `ix` unless it already has a time.
+    pub(super) fn date(&mut self, ix: usize, at_ms: i64) {
+        let key = self.key(ix);
+        self.sent.entry(key).or_insert(at_ms);
     }
 
     /// The row whose key is `key`, where it is now.

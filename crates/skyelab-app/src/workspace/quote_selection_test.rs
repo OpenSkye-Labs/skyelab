@@ -54,9 +54,16 @@ fn drag_select_quote_send(cx: &mut TestAppContext) {
     );
     assert!(!quote_shown(cx), "the button goes once used");
 
-    let sent = thread.read_with(cx, |t, _| t.with_contexts("why?", false));
+    // The chip went in at the caret; a question typed after it.
+    let sent = thread.read_with(cx, |t, cx| {
+        t.with_contexts(&format!("{} why?", t.prompt.read(cx).value().trim()), false)
+    });
     assert!(sent.starts_with("> "), "QUOTE_NOT_MARKDOWN: {sent}");
-    assert!(sent.ends_with("\n\nwhy?"), "the quote goes first: {sent}");
+    assert!(sent.ends_with(" why?"), "the quote goes first: {sent}");
+    assert!(
+        !sent.contains("skyelab-context"),
+        "the chip reads as its label: {sent}"
+    );
     assert!(!sent.contains("```"), "a quote is not fenced: {sent}");
 }
 

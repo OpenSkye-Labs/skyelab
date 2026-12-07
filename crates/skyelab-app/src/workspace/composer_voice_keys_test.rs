@@ -214,8 +214,8 @@ fn paste_as_text_while_dictating_ends_it_and_keeps_both(cx: &mut TestAppContext)
     h.say("first second", false, cx);
     assert_eq!(
         prompt(&thread, cx).0,
-        format!("first{long}"),
-        "OUTSIDE_WRITE_OVERWRITTEN"
+        format!("{long}first"),
+        "OUTSIDE_WRITE_OVERWRITTEN: the paste takes its chip's place, before the dictated word"
     );
     assert!(!listening(&thread, cx), "DICTATION_KEPT_GOING");
     assert_eq!(h.live(), 0, "MIC_ON_AFTER_OUTSIDE_WRITE");

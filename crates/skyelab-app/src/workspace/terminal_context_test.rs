@@ -48,7 +48,8 @@ fn add_to_prompt_sends_fenced_block(cx: &mut gpui::TestAppContext) {
     });
     assert_eq!(
         sent.as_deref(),
-        Some("fix it\n\nTerminal 1 output:\n```text\nerror: boom\nat line 3\n```")
+        // The chip went in at the caret, "fix it" was typed after it: it reads as its label there.
+        Some("Terminal 1 fix it\n\nTerminal 1 output:\n```text\nerror: boom\nat line 3\n```")
     );
     assert!(
         thread.read_with(cx, |t, _| t.composer.contexts.is_empty()),
