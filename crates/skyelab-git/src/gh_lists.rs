@@ -167,6 +167,39 @@ pub fn list_prs(gh: &crate::GitHub, repo: &str, filter: PrFilter) -> Result<Vec<
     parse_pr_list(&out)
 }
 
+/// The most characters of a typed search [`search_prs`] passes to gh.
+pub const MAX_SEARCH: usize = 100;
+
+/// `gh pr list` of every open PR matching `query` (GitHub's search: title, body, number), at most [`MAX_ROWS`].
+/// `--search=` keeps a query starting with `-` a value.
+pub fn pr_search_args(repo: &str, query: &str) -> Vec<String> {
+    let query: String = query.trim().chars().take(MAX_SEARCH).collect();
+    let mut args = pr_list_args(repo, PrFilter::All);
+    args.push(format!("--search={query}"));
+    args
+}
+
+/// Open PRs of `repo` matching `query`, read with the account's gh. Rows of another repo (a `repo:` qualifier in
+/// the query) are left out.
+pub fn search_prs(gh: &crate::GitHub, repo: &str, query: &str) -> Result<Vec<PrRow>> {
+    check_repo(repo)?;
+    let out = list_within(
+        gh,
+        &pr_search_args(repo, query),
+        "gh pr list",
+        PR_VIEW_LIMIT,
+    )?;
+    let prefix = format!("https://github.com/{repo}/pull/");
+    let ours = |u: &str| {
+        u.get(..prefix.len())
+            .is_some_and(|p| p.eq_ignore_ascii_case(&prefix))
+    };
+    Ok(parse_pr_list(&out)?
+        .into_iter()
+        .filter(|r| ours(&r.url))
+        .collect())
+}
+
 /// Open issues of `repo` (`owner/repo`), read with the account's gh.
 pub fn list_issues(gh: &crate::GitHub, repo: &str, filter: IssueFilter) -> Result<Vec<IssueRow>> {
     check_repo(repo)?;

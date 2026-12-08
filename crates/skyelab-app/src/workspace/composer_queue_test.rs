@@ -309,6 +309,7 @@ done
                 thread: None,
                 comment: String::new(),
                 source: None,
+                row: None,
             });
             t.resume_queue(window, cx);
             assert!(!t.composer.queue.paused);

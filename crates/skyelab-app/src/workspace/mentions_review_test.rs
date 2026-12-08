@@ -18,7 +18,7 @@ fn a_refused_account_never_reaches_git() {
     let mut b = Binding::new(plain.clone(), "other".into());
     b.disabled = vec!["acme".into()];
     f.config.add_binding(b).expect("bind");
-    let err = read_repo_prs(&f.config, &plain, "acme", Path::new("gh"), &[])
+    let err = read_repo_prs(&f.config, &plain, "acme", Path::new("gh"), &[], "")
         .expect_err("refused");
     // Git first would fail as "not a repo" (`skyelab_git::Error`); the account check fails as itself.
     assert!(
@@ -109,6 +109,7 @@ fn a_read_for_a_closed_menu_fills_no_other(cx: &mut gpui::TestAppContext) {
         ranked: None,
         _rank: None,
         _prs: None,
+        _search: None,
     };
     thread.update(cx, |t, cx| {
         t.composer.menu = Some(menu());

@@ -55,6 +55,8 @@ pub(crate) struct ContextChip {
     pub comment: String,
     /// A quote chip's text as the timeline draws it, when that differs (a whole markdown reply): "Go to source".
     pub source: Option<String>,
+    /// A whole-reply quote's timeline row (`Items::key`): "Go to source" lands there when its text finds nothing.
+    pub row: Option<u64>,
 }
 
 impl ChipKind {
@@ -184,6 +186,7 @@ impl ThreadView {
             thread: None,
             comment: String::new(),
             source: None,
+            row: None,
         });
         cx.notify();
         Some(id)

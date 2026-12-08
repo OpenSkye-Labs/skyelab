@@ -6,7 +6,7 @@
 use super::image_viewer::{Sent as Images, image_of};
 use super::thread::composer::composer_context::ChipKind;
 use super::thread::composer::composer_inline::{find_markers, unmarked};
-use super::thread_items::ItemsView;
+use super::thread_items::{ItemsView, clip};
 use super::thread_model::Item;
 use crate::ui::{self, ActiveTheme as _, Button, Icon, SkyeIcon, h_flex, v_flex};
 use crate::ui::{A11yScrollArea as _, TestSupportExt as _};
@@ -297,7 +297,12 @@ pub(super) fn body(sent: Option<&SentMessage>, text: &str) -> String {
 pub(super) struct Chip {
     kind: Option<ChipKind>,
     pub(super) label: String,
+    /// The whole text as sent, which Copy gives.
     pub(super) text: Option<String>,
+    /// What the bubble shows: the text clipped, a quote and its comment each on its own so the comment stays.
+    pub(super) preview: Option<String>,
+    /// The preview left some of the text out (each part clipped on its own), so the bubble says Copy has it all.
+    pub(super) cut: bool,
     thread: Option<i64>,
 }
 
@@ -305,6 +310,7 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let Some(meta) = &sent.meta else {
         return Vec::new();
     };
+    let cut = |t: &str| t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
@@ -313,6 +319,11 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
             "" => c.text.clone(),
             note => format!("{}\n\nComment: {note}", c.text),
         }),
+        preview: Some(match c.comment.as_str() {
+            "" => clip(&c.text),
+            note => format!("{}\n\nComment: {}", clip(&c.text), clip(note)),
+        }),
+        cut: cut(&c.text) || cut(&c.comment),
         thread: c.thread,
     });
     // Each image draws as its thumbnail: one name per image is left out, so a file sharing its name keeps its chip.
@@ -333,6 +344,10 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
                 .iter()
                 .find(|(t, _)| t == n)
                 .map(|(_, t)| t.clone()),
+            preview: (sent.texts.iter())
+                .find(|(t, _)| t == n)
+                .map(|(_, t)| clip(t)),
+            cut: (sent.texts.iter().find(|(t, _)| t == n)).is_some_and(|(_, t)| cut(t)),
             thread: None,
         });
     contexts.chain(files).collect()
@@ -404,18 +419,17 @@ pub(super) fn chips<V: ItemsView>(
     }
     let theme = cx.theme();
     let shown = open.and_then(|i| chips.get(i)).map(|c| {
-        let text = match &c.text {
-            Some(t) => super::thread_items::clip(t),
+        let text = match &c.preview {
+            Some(t) => t.clone(),
             None => format!("{}: no preview kept.", c.label),
         };
         // The preview is cut; Copy gives the whole text as it was sent.
         let full = c.text.as_ref().map(|t| {
-            let cut = t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
             h_flex()
                 .gap_1()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .when(cut, |r| r.child("Preview cut; Copy has the full text."))
+                .when(c.cut, |r| r.child("Preview cut; Copy has the full text."))
                 .child(
                     crate::ui::CopyButton::new(SharedString::from(format!("sent-chip-copy-{key}")))
                         .value(t.clone())

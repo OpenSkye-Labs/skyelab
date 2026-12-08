@@ -76,6 +76,18 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.quote_reply(text, source, None, window, cx);
+    }
+
+    /// [`Self::quote_text`] of a whole reply, timeline row `row`.
+    pub(in crate::workspace) fn quote_reply(
+        &mut self,
+        text: &str,
+        source: Option<String>,
+        row: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.read_only || text.trim().is_empty() {
             return;
         }
@@ -84,6 +96,7 @@ impl ThreadView {
             && let Some(chip) = self.composer.contexts.last_mut()
         {
             chip.source = source;
+            chip.row = row;
         }
         self.focus_prompt(window, cx);
     }
@@ -131,7 +144,8 @@ impl ThreadView {
         self.composer.extras.quote_note = Some((id, input, sub));
     }
 
-    /// Opens Find in thread on the quote's first line, which scrolls to where it was quoted from.
+    /// Opens Find in thread on the quote's first line, which scrolls to where it was quoted from. A whole reply whose
+    /// text finds nothing (an image alone) scrolls to its row instead.
     pub(in crate::workspace) fn go_to_quote_source(
         &mut self,
         id: u64,
@@ -142,12 +156,22 @@ impl ThreadView {
             return;
         };
         let needle = source_needle(c.source.as_deref().unwrap_or(&c.text));
+        let row = c
+            .row
+            .and_then(|key| (0..self.items.len()).find(|&ix| self.items.key(ix) == key));
+        // Nothing to find (an image alone): straight to its row, whatever an open Find holds.
+        if let Some(ix) = row.filter(|_| needle.is_empty()) {
+            return self.reveal_row(ix, cx);
+        }
         self.find_in_thread(&FindInThread, window, cx);
         if let Some(input) = self.timeline.find.input.clone() {
             // Counted as a new query each time, so a repeat scrolls back to the quote's first match.
             self.timeline.find.query.clear();
             input.update(cx, |i, cx| i.set_value(&needle, window, cx));
             self.find_query_changed(cx);
+        }
+        if let Some(ix) = row.filter(|_| self.timeline.find.matches.is_empty()) {
+            self.reveal_row(ix, cx);
         }
     }
 

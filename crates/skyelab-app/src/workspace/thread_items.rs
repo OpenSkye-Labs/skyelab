@@ -210,6 +210,7 @@ pub(super) trait ItemsView: Sized + 'static {
         _is_markdown: bool,
         _text: String,
         _at: gpui::Point<gpui::Pixels>,
+        _key: u64,
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) {

@@ -218,3 +218,18 @@ fn strips_control_and_bidi_characters() {
     assert_eq!(r.author, "ab");
     assert_eq!(r.body, "line one\nline two");
 }
+
+#[test]
+fn search_args_keep_the_query_one_capped_value() {
+    let a = pr_search_args("acme/demo", "  --web old notes ");
+    assert!(a.iter().any(|x| x == "--search=--web old notes"), "{a:?}");
+    assert!(!a.iter().any(|x| x == "--web"), "{a:?}");
+    assert!(
+        a.windows(2)
+            .any(|w| w == ["--repo", "github.com/acme/demo"]),
+        "{a:?}"
+    );
+    let long = pr_search_args("acme/demo", &"q".repeat(500));
+    let last = long.last().expect("search");
+    assert_eq!(last.len(), "--search=".len() + MAX_SEARCH);
+}

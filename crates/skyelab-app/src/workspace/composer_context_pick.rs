@@ -149,6 +149,18 @@ pub(crate) fn linked_prs(
         .collect()
 }
 
+/// A repo pull request chip's label, `owner/repo#N` (GitHub's own reference), so it reads apart from a thread's
+/// `PR #N`: it has no thread, and a click shows its link.
+fn repo_pr_label(url: &str, number: u64) -> String {
+    let repo = url
+        .strip_prefix("https://github.com/")
+        .and_then(|r| r.split_once("/pull/"));
+    match repo {
+        Some((repo, _)) => format!("{repo}#{number}"),
+        None => format!("PR #{number}"),
+    }
+}
+
 /// The `#` rows for the repo's open pull requests as `account`'s gh listed them, but those a thread already links
 /// (`linked`). The label is gh's number and title; only the number and link go in the chip, since the title is the
 /// PR author's text.
@@ -175,14 +187,15 @@ pub(crate) fn repo_pr_items(
         .collect()
 }
 
-/// The `#` rows for the repo's open pull requests, listed with `account`'s own gh. The account check (`check_use`
-/// and its GitHub login) comes before any git or gh runs in `path`.
+/// The `#` rows for the repo's open pull requests (those matching `query`, when it isn't empty), listed with
+/// `account`'s own gh. The account check (`check_use` and its GitHub login) comes before any git or gh runs in `path`.
 pub(crate) fn read_repo_prs(
     config: &AccountsConfig,
     path: &Path,
     account: &str,
     gh: &Path,
     linked: &[String],
+    query: &str,
 ) -> anyhow::Result<Vec<MenuItem>> {
     let gh_dir = crate::workspace::gh_account::account_gh_dir(config, path, account)?;
     let repo = skyelab_git::repo_slug(path)?;
@@ -190,7 +203,10 @@ pub(crate) fn read_repo_prs(
         gh,
         config_dir: &gh_dir,
     };
-    let rows = skyelab_git::list_prs(&github, &repo, skyelab_git::PrFilter::All)?;
+    let rows = match query.trim() {
+        "" => skyelab_git::list_prs(&github, &repo, skyelab_git::PrFilter::All)?,
+        q => skyelab_git::search_prs(&github, &repo, q)?,
+    };
     Ok(repo_pr_items(&rows, linked, account))
 }
 
@@ -277,12 +293,23 @@ impl ThreadView {
     /// The repo's open pull requests, read with the composer's account's gh once the `#` rows are in, and added to
     /// the menu if it is still open. No GitHub remote, no login or a failed read: nothing.
     pub(super) fn load_repo_prs(&mut self, cx: &mut Context<Self>) {
-        let Some(account) = self.composer_account().map(|a| a.id) else {
-            return;
-        };
-        if self.composer.menu.is_none() {
-            return;
+        let read = self.repo_pr_read(String::new(), None, cx);
+        // Held by the menu that asked: closing or reopening it drops the read, so a late one fills no other menu.
+        if let Some(menu) = self.composer.menu.as_mut() {
+            menu._prs = read;
         }
+    }
+
+    /// A read of the repo's open pull requests matching `query` (all of them when empty) with the composer's
+    /// account's gh, after `delay`, whose rows join the open `#` menu's (once each). `None`: no account or menu.
+    pub(super) fn repo_pr_read(
+        &self,
+        query: String,
+        delay: Option<std::time::Duration>,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Task<()>> {
+        let account = self.composer_account().map(|a| a.id)?;
+        self.composer.menu.as_ref()?;
         let listed_by = account.clone();
         let (store, project) = (self.backend.store.clone(), self.project_id);
         let accounts_file = cx
@@ -290,7 +317,7 @@ impl ThreadView {
             .map(|f| f.0.clone());
         let config = crate::workspace::accounts_now(accounts_file.as_deref(), &self.config);
         let gh = crate::workspace::gh_bin(cx);
-        let task = cx.background_spawn(async move {
+        let read = move || {
             let (path, linked) = {
                 let s = super::lock(&store)?;
                 let p = s
@@ -299,10 +326,20 @@ impl ThreadView {
                 let linked = linked_prs(&s.list_threads(project)?, &account, &config, &p.path);
                 (p.path, linked)
             };
-            read_repo_prs(&config, &path, &account, &gh, &linked)
-        });
-        let read = cx.spawn(async move |this, cx| {
-            let Ok(items) = task.await else { return };
+            let found_for = (!query.is_empty()).then(|| query.to_lowercase());
+            let mut items = read_repo_prs(&config, &path, &account, &gh, &linked, &query)?;
+            for i in &mut items {
+                i.found_for.clone_from(&found_for);
+            }
+            anyhow::Ok(items)
+        };
+        Some(cx.spawn(async move |this, cx| {
+            if let Some(delay) = delay {
+                cx.background_executor().timer(delay).await; // typing on drops this read before gh runs
+            }
+            let Ok(items) = cx.background_spawn(async move { read() }).await else {
+                return;
+            };
             let _ = this.update(cx, |this, cx| {
                 // The composer's account changed since: these rows were listed under another one.
                 if this.composer_account().map(|a| a.id).as_deref() != Some(listed_by.as_str()) {
@@ -314,14 +351,21 @@ impl ThreadView {
                     return;
                 };
                 let mut all = menu.items.as_deref().cloned().unwrap_or_default();
-                all.extend(items);
+                let url = |i: &MenuItem| match &i.context {
+                    Some(ContextPick::RepoPr { url, .. }) => Some(url.clone()),
+                    _ => None,
+                };
+                // One row per PR: a search hit already listed keeps its row, now matching this query too.
+                for item in items {
+                    match (all.iter_mut()).find(|h| url(h).is_some_and(|u| url(&item) == Some(u))) {
+                        Some(held) if item.found_for.is_some() => held.found_for = item.found_for,
+                        Some(_) => {}
+                        None => all.push(item),
+                    }
+                }
                 this.set_menu_items(MenuKind::Context, std::sync::Arc::new(all), cx);
             });
-        });
-        // Held by the menu that asked: closing or reopening it drops the read, so a late one fills no other menu.
-        if let Some(menu) = self.composer.menu.as_mut() {
-            menu._prs = Some(read);
-        }
+        }))
     }
 
     /// Reads the picked thread (checked again: it may have moved since the menu opened) and adds its chip.
@@ -358,7 +402,7 @@ impl ThreadView {
                 let bound = Some((account, p.path));
                 return Ok(Some((
                     ChipKind::PullRequest,
-                    format!("PR #{number}"),
+                    repo_pr_label(&url, number),
                     text,
                     bound,
                 )));

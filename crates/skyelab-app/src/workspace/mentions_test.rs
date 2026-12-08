@@ -262,7 +262,7 @@ fn hash_lists_the_repos_pull_requests_with_the_accounts_gh(cx: &mut gpui::TestAp
         (chip.kind, chip.label.as_ref(), chip.text.as_str()),
         (
             ChipKind::PullRequest,
-            "PR #41",
+            "acme/demo#41",
             "URL: https://github.com/acme/demo/pull/41"
         )
     );

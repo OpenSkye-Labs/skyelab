@@ -56,6 +56,13 @@ struct Chip {
     /// A quote's comment.
     #[serde(default)]
     comment: String,
+    /// A whole-reply quote's text as drawn, for "Go to source".
+    #[serde(default)]
+    source: Option<String>,
+    /// The quoted timeline row, held only in memory: a save that fails puts the chip back with it, and a stored entry
+    /// never needs it.
+    #[serde(skip)]
+    row: Option<u64>,
 }
 
 impl Stashed {
@@ -202,6 +209,8 @@ impl ThreadView {
                     text: c.text,
                     bound: c.bound,
                     comment: c.comment,
+                    source: c.source,
+                    row: c.row,
                 })
                 .collect(),
             account,
@@ -345,6 +354,8 @@ impl ThreadView {
             let new = added.and_then(|id| self.composer.contexts.iter_mut().find(|c| c.id == id));
             let new = new.map(|n| {
                 n.comment = c.comment;
+                n.source = c.source;
+                n.row = c.row;
                 &*n
             });
             let new = new.map(context_marker).unwrap_or_default();
