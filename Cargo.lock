@@ -8344,7 +8344,7 @@ name = "skyelab-webview2-sys"
 version = "0.1.9"
 dependencies = [
  "webview2-com",
- "windows 0.61.3",
+ "windows 0.62.2",
 ]
 
 [[package]]
